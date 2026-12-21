@@ -1712,6 +1712,7 @@
     if(code === 'auth/missing-password' || code === 'auth/weak-password') return 'Password must be at least 6 letters.';
     if(code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'Email or password is wrong. Try again, or Create account.';
     if(code === 'auth/email-already-in-use') return 'This email already has account. Tap Login.';
+    if(code === 'verify-email') return 'Check your email and tap verify link first. Then login. Check Spam also.';
     if(code === 'auth/too-many-requests') return 'Too many tries. Wait some time, then try again.';
     if(code === 'auth/network-request-failed') return 'Internet problem. Check internet and try again.';
     if(code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/cancelled-popup-request' || code === 'auth/popup-closed-by-user') return 'Google login is not opening in this app. Use email login, or open sohailalimeo.dpdns.org in Chrome and login with Google there.';
@@ -2756,30 +2757,27 @@
           }
         },
         async loginEmail(email, password, create) {
-          const user = auth.currentUser;
           if (create) {
+            const user = auth.currentUser;
             if (user && user.isAnonymous) {
               const cred = authMod.EmailAuthProvider.credential(email, password);
               await authMod.linkWithCredential(user, cred);
             } else {
               await authMod.createUserWithEmailAndPassword(auth, email, password);
             }
-            return;
+            /* Email must be real: verify before account can be used. */
+            try { await authMod.sendEmailVerification(auth.currentUser); } catch (e) {}
+            await authMod.signOut(auth);
+            const e = new Error('verify'); e.code = 'verify-email'; throw e;
           }
-          try {
-            if (user && user.isAnonymous) {
-              const cred = authMod.EmailAuthProvider.credential(email, password);
-              await authMod.linkWithCredential(user, cred);
-              return;
-            }
-          } catch (err) {
-            const code = err && err.code;
-            if (code !== 'auth/credential-already-in-use' &&
-                code !== 'auth/email-already-in-use' &&
-                code !== 'auth/provider-already-linked') throw err;
-            /* Account already exists: sign in normally below. */
+          /* Login only signs in to an existing verified account.
+             It must never create/link a new account. */
+          const res = await authMod.signInWithEmailAndPassword(auth, email, password);
+          if (!res.user.emailVerified) {
+            try { await authMod.sendEmailVerification(res.user); } catch (e) {}
+            await authMod.signOut(auth);
+            const e = new Error('verify'); e.code = 'verify-email'; throw e;
           }
-          await authMod.signInWithEmailAndPassword(auth, email, password);
         },
         async loginOtp(token, email) {
           /* Custom-token sign-in replaces the guest account (guest likes
