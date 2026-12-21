@@ -296,6 +296,16 @@
         <button class="cpost" id="emailLoginBtn" onclick="doEmailLogin(false)">Login</button>
         <button class="createBtn" id="emailCreateBtn" onclick="doEmailLogin(true)">Create account</button>
       </div>
+      <div id="otpBox" style="display:none">
+        <div class="orRow">or login with email code</div>
+        <input id="otpEmail" type="email" autocomplete="email" placeholder="Email for code">
+        <button class="googleBtn" id="otpSendBtn" onclick="doSendOtp()">Send code to email</button>
+        <div id="otpCodeRow" style="display:none">
+          <input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from email">
+          <button class="cpost" id="otpVerifyBtn" style="width:100%" onclick="doVerifyOtp()">Verify code &amp; login</button>
+        </div>
+        <div class="lnote">No password. Code comes in email, check Spam folder also.</div>
+      </div>
       <div class="lnote">Login is optional. Guest can watch, like and comment without login.</div>
     </div>
   </div>
@@ -342,6 +352,9 @@
     messagingSenderId: "633760580851",
     appId: "1:633760580851:web:73335343682dc6e2336386"
   };
+  /* Email OTP login: paste Cloudflare Worker URL to turn ON.
+     Empty = OTP login hidden. See otp-worker/SETUP.md */
+  window.OTP_WORKER_URL = "https://sohail-reels-otp.sohail7563384.workers.dev";
   var mods = [
     {name:"Pigeon Story 1", cat:"Reels", size:"19 MB", drive:"1-ZY_zHst37stdYRM0hxhda_4sD5XHQzU"},
     {name:"Monkey Story 2", cat:"Reels", size:"16.1 MB", drive:"1jeMzul6G-JLrqd5OflY2KoyZjA3FREFY"},
@@ -1477,6 +1490,7 @@
   }
   function authDisplayName(u){
     if(!u) return '';
+    if(profileNameUid === u.uid && profileName) return profileName;
     return u.displayName || (u.email ? u.email.split('@')[0] : 'User');
   }
   /* Last known profile, cached so header/menu paint instantly on open.
@@ -1666,6 +1680,8 @@
   function openLogin(){
     if(!socialReady()){ toast('Login is loading, try again in a moment'); return; }
     document.getElementById('lErr').classList.remove('show');
+    var ob = document.getElementById('otpBox');
+    if(ob) ob.style.display = window.OTP_WORKER_URL ? '' : 'none';
     document.getElementById('lModal').classList.add('open');
   }
   function closeLogin(){
@@ -1703,7 +1719,7 @@
     return 'Login failed. Try again.';
   }
   function setLoginBusy(busy){
-    ['googleBtn','emailLoginBtn','emailCreateBtn','logoutBtn','menuAuthBtn'].forEach(function(id){
+    ['googleBtn','emailLoginBtn','emailCreateBtn','logoutBtn','menuAuthBtn','otpSendBtn','otpVerifyBtn'].forEach(function(id){
       var b = document.getElementById(id); if(b) b.disabled = busy;
     });
   }
@@ -1730,6 +1746,65 @@
       document.getElementById('lPass').value = '';
       closeLogin(); toast(create ? 'Account created ✓ Welcome' : 'Welcome ✓');
     }).catch(function(err){ loginError(friendlyAuthError(err)); })
+      .then(function(){ setLoginBusy(false); });
+  }
+  /* Email OTP login (hidden until window.OTP_WORKER_URL is set).
+     Worker emails a 6-digit code and returns a Firebase custom token. */
+  var otpResendTimer = null;
+  function otpFetch(path, body){
+    return fetch(String(window.OTP_WORKER_URL).replace(/\/+$/,'') + path, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(data){
+        if(!r.ok) throw new Error(data.error || 'OTP login failed. Try again.');
+        return data;
+      });
+    }).catch(function(err){
+      if(err instanceof TypeError) throw new Error('Internet problem. Check internet and try again.');
+      throw err;
+    });
+  }
+  function doSendOtp(){
+    if(!window.OTP_WORKER_URL){ loginError('OTP login is not ready yet.'); return; }
+    var email = document.getElementById('otpEmail').value.trim();
+    if(!email || email.indexOf('@') < 1){ loginError('Write your email first.'); return; }
+    document.getElementById('lErr').classList.remove('show');
+    setLoginBusy(true);
+    otpFetch('/send-otp', {email: email}).then(function(){
+      document.getElementById('otpCodeRow').style.display = '';
+      document.getElementById('otpCode').value = '';
+      document.getElementById('otpCode').focus();
+      toast('Code sent ✓ Check email and Spam');
+      var btn = document.getElementById('otpSendBtn');
+      var left = 60;
+      btn.disabled = true; btn.textContent = 'Send again (' + left + 's)';
+      clearInterval(otpResendTimer);
+      otpResendTimer = setInterval(function(){
+        left--;
+        if(left <= 0){ clearInterval(otpResendTimer); btn.disabled = false; btn.textContent = 'Send code again'; }
+        else btn.textContent = 'Send again (' + left + 's)';
+      }, 1000);
+    }).catch(function(err){ loginError(err.message || 'Could not send code. Try again.'); })
+      .then(function(){ setLoginBusy(false);
+        var b = document.getElementById('otpSendBtn');
+        if(b && /Send again \(/.test(b.textContent)) b.disabled = true;
+      });
+  }
+  function doVerifyOtp(){
+    if(!socialReady()){ loginError('Login is loading, try again in a moment.'); return; }
+    var email = document.getElementById('otpEmail').value.trim();
+    var code = document.getElementById('otpCode').value.trim();
+    if(!/^\d{6}$/.test(code)){ loginError('Write the 6-digit code from email.'); return; }
+    document.getElementById('lErr').classList.remove('show');
+    setLoginBusy(true);
+    otpFetch('/verify-otp', {email: email, code: code}).then(function(data){
+      return window.SocialBackend.loginOtp(data.token, data.email || email);
+    }).then(function(){
+      document.getElementById('otpCode').value = '';
+      closeLogin(); toast('Welcome ✓');
+    }).catch(function(err){ loginError(err.message || friendlyAuthError(err)); })
       .then(function(){ setLoginBusy(false); });
   }
   function doLogout(){
@@ -2705,6 +2780,17 @@
             /* Account already exists: sign in normally below. */
           }
           await authMod.signInWithEmailAndPassword(auth, email, password);
+        },
+        async loginOtp(token, email) {
+          /* Custom-token sign-in replaces the guest account (guest likes
+             do not carry over). Same email always maps to same uid. */
+          await authMod.signInWithCustomToken(auth, token);
+          try {
+            const name = String(email || '').split('@')[0].slice(0, 30) || 'User';
+            await setDoc(doc(db, 'users', auth.currentUser.uid), {
+              name: name, email: String(email || ''), updatedAt: serverTimestamp()
+            }, { merge: true });
+          } catch (e) { console.warn('OTP profile save:', e); }
         },
         async logout() {
           await authMod.signOut(auth);
