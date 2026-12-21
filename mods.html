@@ -74,12 +74,41 @@
   .cform input:focus,.cform textarea:focus{border-color:#34d399}
   .cpost{background:#34d399;color:#06281c;font-weight:800;border:none;border-radius:12px;padding:13px;font-size:15px;cursor:pointer}
   .cpost:disabled{opacity:.55}
+  .authbar{margin-top:14px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+  .loginBtn{background:#34d399;color:#06281c;font-weight:800;border:none;border-radius:999px;padding:10px 22px;font-size:14px;cursor:pointer}
+  .loginBtn:active{transform:scale(.97)}
+  .userChip{display:none;align-items:center;gap:8px;background:rgba(15,23,42,.65);border:1px solid #2b3555;border-radius:999px;padding:5px 6px 5px 5px;color:#eef2ff;font-size:13px;font-weight:700}
+  .userChip.show{display:inline-flex}
+  .userChip .avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#a855f7);display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;overflow:hidden;flex:0 0 28px}
+  .userChip .avatar img{width:100%;height:100%;object-fit:cover}
+  .logoutBtn{background:#1e293b;color:#fda4af;border:1px solid #2b3555;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800;cursor:pointer}
+  .lbox{border-radius:20px;max-width:420px;margin:auto}
+  .cmodal.center{align-items:center;padding:16px}
+  .lform{padding:16px;display:flex;flex-direction:column;gap:10px}
+  .lform input{background:#0f172a;border:1px solid #2b3555;border-radius:12px;color:#fff;padding:12px;font-size:15px;outline:none;width:100%}
+  .lform input:focus{border-color:#34d399}
+  .googleBtn{background:#fff;color:#111827;font-weight:800;border:none;border-radius:12px;padding:13px;font-size:15px;cursor:pointer}
+  .googleBtn:disabled,.loginBtn:disabled,.logoutBtn:disabled{opacity:.55}
+  .orRow{display:flex;align-items:center;gap:10px;color:#94a3c7;font-size:12px}
+  .orRow:before,.orRow:after{content:"";flex:1;height:1px;background:#232c49}
+  .lbtns{display:flex;gap:8px}
+  .lbtns button{flex:1}
+  .createBtn{background:#1e293b;color:#7dd3fc;font-weight:800;border:1px solid #2b3555;border-radius:12px;padding:13px;font-size:15px;cursor:pointer}
+  .createBtn:disabled{opacity:.55}
+  .lerr{display:none;background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.5);color:#fda4af;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5}
+  .lerr.show{display:block}
+  .lnote{color:#94a3c7;font-size:12px;line-height:1.6;text-align:center}
+  #cName[readonly]{opacity:.75}
 </style>
 </head>
 <body>
 <header>
   <h1>Sohail <span>Reels</span></h1>
   <p>AI Reels · Apps · Tools · Games — updated online, no new APK needed</p>
+  <div class="authbar">
+    <button class="loginBtn" id="loginBtn" onclick="openLogin()">Login</button>
+    <span class="userChip" id="userChip"><span class="avatar" id="userAvatar">?</span><span id="userName"></span><button class="logoutBtn" id="logoutBtn" onclick="doLogout()">Logout</button></span>
+  </div>
 </header>
 <div class="wrap">
   <input class="search" id="search" type="search" placeholder="Search reels, apps, tools, games...">
@@ -112,6 +141,23 @@
       <input id="cName" type="text" maxlength="30" placeholder="Your name">
       <textarea id="cText" maxlength="300" placeholder="Write a comment…"></textarea>
       <button class="cpost" id="cPost" onclick="postComment()">Post comment</button>
+    </div>
+  </div>
+</div>
+<div class="cmodal center" id="lModal" role="dialog" aria-modal="true" aria-label="Login">
+  <div class="cbox lbox">
+    <div class="chead"><b>Login to Sohail Reels</b><button class="cclose" onclick="closeLogin()" aria-label="Close login">✕</button></div>
+    <div class="lform">
+      <div class="lerr" id="lErr"></div>
+      <button class="googleBtn" id="googleBtn" onclick="doGoogleLogin()">Continue with Google</button>
+      <div class="orRow">or with email</div>
+      <input id="lEmail" type="email" autocomplete="email" placeholder="Email">
+      <input id="lPass" type="password" autocomplete="current-password" placeholder="Password">
+      <div class="lbtns">
+        <button class="cpost" id="emailLoginBtn" onclick="doEmailLogin(false)">Login</button>
+        <button class="createBtn" id="emailCreateBtn" onclick="doEmailLogin(true)">Create account</button>
+      </div>
+      <div class="lnote">Login is optional. Guest can watch, like and comment without login.</div>
     </div>
   </div>
 </div>
@@ -1259,6 +1305,112 @@
   function socialReady(){ return !!(window.SocialBackend && window.SocialBackend.ready); }
   function comingSoon(){ toast('Likes & comments coming soon ❤️'); }
 
+  /* ---------- Optional login UI ---------- */
+  function currentAuthUser(){
+    return (window.SocialBackend && window.SocialBackend.currentUser) || null;
+  }
+  function authDisplayName(u){
+    if(!u) return '';
+    return u.displayName || (u.email ? u.email.split('@')[0] : 'User');
+  }
+  function paintAuth(){
+    var u = currentAuthUser();
+    var loggedIn = !!(u && !u.isAnonymous);
+    document.getElementById('loginBtn').style.display = loggedIn ? 'none' : '';
+    document.getElementById('userChip').classList.toggle('show', loggedIn);
+    if(loggedIn){
+      document.getElementById('userName').textContent = authDisplayName(u);
+      var av = document.getElementById('userAvatar');
+      if(u.photoURL){
+        av.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = u.photoURL; img.alt = '';
+        av.appendChild(img);
+      } else {
+        av.textContent = authDisplayName(u).charAt(0).toUpperCase() || '?';
+      }
+    }
+    applyAuthToCommentName();
+  }
+  function applyAuthToCommentName(){
+    var input = document.getElementById('cName');
+    if(!input) return;
+    var u = currentAuthUser();
+    if(u && !u.isAnonymous){
+      input.value = authDisplayName(u).slice(0,30);
+      input.readOnly = true;
+    } else {
+      input.readOnly = false;
+      var saved = '';
+      try { saved = localStorage.getItem('sr_name') || ''; } catch(e){}
+      if(saved) input.value = saved;
+    }
+  }
+  function openLogin(){
+    if(!socialReady()){ toast('Login is loading, try again in a moment'); return; }
+    document.getElementById('lErr').classList.remove('show');
+    document.getElementById('lModal').classList.add('open');
+  }
+  function closeLogin(){ document.getElementById('lModal').classList.remove('open'); }
+  function loginError(msg){
+    var e = document.getElementById('lErr');
+    e.textContent = msg; e.classList.add('show');
+  }
+  function friendlyAuthError(err){
+    var code = (err && err.code) || '';
+    if(code === 'auth/invalid-email') return 'Email is not correct. Check email.';
+    if(code === 'auth/missing-password' || code === 'auth/weak-password') return 'Password must be at least 6 letters.';
+    if(code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'Email or password is wrong. Try again, or Create account.';
+    if(code === 'auth/email-already-in-use') return 'This email already has account. Tap Login.';
+    if(code === 'auth/too-many-requests') return 'Too many tries. Wait some time, then try again.';
+    if(code === 'auth/network-request-failed') return 'Internet problem. Check internet and try again.';
+    if(code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/cancelled-popup-request' || code === 'auth/popup-closed-by-user') return 'Google login is not opening in this app. Use email login, or open sohailalimeo.dpdns.org in Chrome and login with Google there.';
+    if(code === 'auth/unauthorized-domain') return 'This website is not allowed for login yet. Tell admin to add domain in Firebase.';
+    return 'Login failed. Try again.';
+  }
+  function setLoginBusy(busy){
+    ['googleBtn','emailLoginBtn','emailCreateBtn','logoutBtn'].forEach(function(id){
+      var b = document.getElementById(id); if(b) b.disabled = busy;
+    });
+  }
+  function doGoogleLogin(){
+    if(!socialReady()){ loginError('Login is loading, try again in a moment.'); return; }
+    document.getElementById('lErr').classList.remove('show');
+    setLoginBusy(true);
+    window.SocialBackend.loginGoogle().then(function(){
+      closeLogin(); toast('Welcome ✓');
+    }).catch(function(err){
+      if(err && err.code === 'auth/redirect-started'){ loginError('Opening Google login…'); }
+      else loginError(friendlyAuthError(err));
+    }).then(function(){ setLoginBusy(false); });
+  }
+  function doEmailLogin(create){
+    if(!socialReady()){ loginError('Login is loading, try again in a moment.'); return; }
+    var email = document.getElementById('lEmail').value.trim();
+    var pass = document.getElementById('lPass').value;
+    if(!email){ loginError('Write your email first.'); return; }
+    if(!pass || pass.length < 6){ loginError('Password must be at least 6 letters.'); return; }
+    document.getElementById('lErr').classList.remove('show');
+    setLoginBusy(true);
+    window.SocialBackend.loginEmail(email, pass, create).then(function(){
+      document.getElementById('lPass').value = '';
+      closeLogin(); toast(create ? 'Account created ✓ Welcome' : 'Welcome ✓');
+    }).catch(function(err){ loginError(friendlyAuthError(err)); })
+      .then(function(){ setLoginBusy(false); });
+  }
+  function doLogout(){
+    if(!socialReady()) return;
+    setLoginBusy(true);
+    window.SocialBackend.logout().then(function(){
+      toast('Logged out. You are guest now.');
+    }).catch(function(){ toast('Could not logout. Try again.'); })
+      .then(function(){ setLoginBusy(false); });
+  }
+  document.getElementById('lModal').addEventListener('click', function(e){
+    if(e.target === this) closeLogin();
+  });
+  window.addEventListener('auth-changed', paintAuth);
+
   function shareReel(num, name){
     var url = 'https://sohailalimeo.dpdns.org/mods.html#reel-' + num;
     var text = name + ' — watch on Sohail Reels';
@@ -1315,9 +1467,7 @@
   function openComments(num, name){
     commentReel = num;
     document.getElementById('cTitle').textContent = '💬 ' + name;
-    var saved = '';
-    try { saved = localStorage.getItem('sr_name') || ''; } catch(e){}
-    document.getElementById('cName').value = saved;
+    applyAuthToCommentName();
     document.getElementById('cModal').classList.add('open');
     loadComments();
   }
@@ -1358,7 +1508,8 @@
     btn.disabled = true;
     window.SocialBackend.postComment(commentReel, name, text).then(function(){
       lastPostAt = Date.now();
-      try { localStorage.setItem('sr_name', name); } catch(e){}
+      var u = currentAuthUser();
+      if(!u || u.isAnonymous){ try { localStorage.setItem('sr_name', name); } catch(e){} }
       document.getElementById('cText').value = '';
       toast('Comment posted ✓');
     }).catch(function(){ toast('Could not post. Try again.'); })
@@ -1368,7 +1519,7 @@
     if(e.target === this) closeComments();
   });
   document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape') closeComments();
+    if(e.key === 'Escape'){ closeComments(); closeLogin(); }
   });
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('.likeBtn,.commentBtn,.shareBtn') : null;
@@ -1427,13 +1578,28 @@
       const app = initializeApp(cfg);
       const auth = authMod.getAuth(app);
       const db = fsMod.getFirestore(app);
-      const cred = await authMod.signInAnonymously(auth);
-      const uid = cred.user.uid;
+      let uid = null;
+      let currentUser = null;
+      let anonSigningIn = false;
       const { doc, collection, getDoc, addDoc, query, orderBy, limit, onSnapshot,
               runTransaction, serverTimestamp, increment } = fsMod;
 
+      function publishAuth(user) {
+        currentUser = user;
+        uid = user ? user.uid : null;
+        if (window.SocialBackend) window.SocialBackend.currentUser = user;
+        window.dispatchEvent(new Event('auth-changed'));
+      }
+      async function ensureGuest() {
+        if (auth.currentUser || anonSigningIn) return;
+        anonSigningIn = true;
+        try { await authMod.signInAnonymously(auth); }
+        finally { anonSigningIn = false; }
+      }
+
       window.SocialBackend = {
-        ready: true,
+        ready: false,
+        currentUser: null,
         async getLikes(nums) {
           const out = {};
           await Promise.all(nums.map(async (n) => {
@@ -1487,9 +1653,90 @@
             uid: uid,
             createdAt: serverTimestamp()
           });
+        },
+        /* Optional login. Guest (anonymous) account is linked to the
+           Google/email credential where possible so likes carry over. */
+        async loginGoogle() {
+          const provider = new authMod.GoogleAuthProvider();
+          const user = auth.currentUser;
+          try {
+            if (user && user.isAnonymous) await authMod.linkWithPopup(user, provider);
+            else await authMod.signInWithPopup(auth, provider);
+          } catch (err) {
+            const code = err && err.code;
+            if (code === 'auth/credential-already-in-use' ||
+                code === 'auth/email-already-in-use' ||
+                code === 'auth/provider-already-linked' ||
+                code === 'auth/account-exists-with-different-credential') {
+              const cred = authMod.GoogleAuthProvider.credentialFromError(err);
+              if (cred) { await authMod.signInWithCredential(auth, cred); return; }
+              await authMod.signInWithPopup(auth, provider);
+              return;
+            }
+            if (code === 'auth/popup-blocked') {
+              /* Popup blocked (common in Android WebView): try redirect.
+                 If redirect also cannot run here, surface a clear error
+                 so UI can tell user to use email login / Chrome. */
+              try {
+                if (user && user.isAnonymous) await authMod.linkWithRedirect(user, provider);
+                else await authMod.signInWithRedirect(auth, provider);
+                const e = new Error('redirect'); e.code = 'auth/redirect-started'; throw e;
+              } catch (err2) {
+                if (err2 && err2.code === 'auth/redirect-started') throw err2;
+                throw err;
+              }
+            }
+            throw err;
+          }
+        },
+        async loginEmail(email, password, create) {
+          const user = auth.currentUser;
+          if (create) {
+            if (user && user.isAnonymous) {
+              const cred = authMod.EmailAuthProvider.credential(email, password);
+              await authMod.linkWithCredential(user, cred);
+            } else {
+              await authMod.createUserWithEmailAndPassword(auth, email, password);
+            }
+            return;
+          }
+          try {
+            if (user && user.isAnonymous) {
+              const cred = authMod.EmailAuthProvider.credential(email, password);
+              await authMod.linkWithCredential(user, cred);
+              return;
+            }
+          } catch (err) {
+            const code = err && err.code;
+            if (code !== 'auth/credential-already-in-use' &&
+                code !== 'auth/email-already-in-use' &&
+                code !== 'auth/provider-already-linked') throw err;
+            /* Account already exists: sign in normally below. */
+          }
+          await authMod.signInWithEmailAndPassword(auth, email, password);
+        },
+        async logout() {
+          await authMod.signOut(auth);
+          await ensureGuest();
         }
       };
-      window.dispatchEvent(new Event('social-ready'));
+
+      /* Finish a Google redirect login if we are returning from one. */
+      try { await authMod.getRedirectResult(auth); } catch (e) { console.warn('Redirect login:', e); }
+
+      authMod.onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          publishAuth(null);
+          try { await ensureGuest(); } catch (e) { console.warn('Guest sign-in failed:', e); }
+          return;
+        }
+        const wasReady = window.SocialBackend.ready;
+        publishAuth(user);
+        window.SocialBackend.ready = true;
+        /* Re-paint likes for the (possibly new) uid. */
+        window.dispatchEvent(new Event('social-ready'));
+        if (!wasReady) window.dispatchEvent(new Event('auth-changed'));
+      });
     } catch (err) {
       console.warn('Social backend not available:', err);
     }
