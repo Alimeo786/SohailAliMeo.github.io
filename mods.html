@@ -1729,6 +1729,7 @@
     document.getElementById('lErr').classList.remove('show');
     setLoginBusy(true);
     window.SocialBackend.loginGoogle().then(function(){
+      authKnown = true; paintAuth(); loadProfilePhoto();
       closeLogin(); toast('Welcome ✓');
     }).catch(function(err){
       if(err && err.code === 'auth/redirect-started'){ loginError('Opening Google login…'); }
@@ -1744,6 +1745,7 @@
     document.getElementById('lErr').classList.remove('show');
     setLoginBusy(true);
     window.SocialBackend.loginEmail(email, pass, create).then(function(){
+      authKnown = true; paintAuth(); loadProfilePhoto();
       document.getElementById('lPass').value = '';
       closeLogin(); toast(create ? 'Account created ✓ Welcome' : 'Welcome ✓');
     }).catch(function(err){ loginError(friendlyAuthError(err)); })
@@ -1804,6 +1806,7 @@
       return window.SocialBackend.loginOtp(data.token, data.email || email);
     }).then(function(){
       document.getElementById('otpCode').value = '';
+      authKnown = true; paintAuth(); loadProfilePhoto();
       closeLogin(); toast('Welcome ✓');
     }).catch(function(err){ loginError(err.message || friendlyAuthError(err)); })
       .then(function(){ setLoginBusy(false); });
@@ -1812,6 +1815,7 @@
     if(!socialReady()) return;
     setLoginBusy(true);
     window.SocialBackend.logout().then(function(){
+      authKnown = true; paintAuth();
       toast('Logged out. You are guest now.');
     }).catch(function(){ toast('Could not logout. Try again.'); })
       .then(function(){ setLoginBusy(false); });
