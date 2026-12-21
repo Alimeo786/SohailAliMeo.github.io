@@ -131,7 +131,7 @@
     var html = "";
     reelList().forEach(function(m,i){
       html += '<div class="slide paused" data-i="'+i+'">'
-        + '<video playsinline loop preload="none" poster="https://drive.google.com/thumbnail?id='+m.drive+'&sz=w600" data-src="https://drive.google.com/uc?export=download&id='+m.drive+'"></video>'
+        + '<video playsinline loop preload="none" poster="https://drive.google.com/thumbnail?id='+m.drive+'&sz=w600" data-src="https://drive.usercontent.google.com/download?id='+m.drive+'&export=download&authuser=0&confirm=t"></video>'
         + '<div class="playIcon">▶</div>'
         + '<div class="info2"><b>'+m.name+'</b><div>AI Story Reel · '+m.size+' · Scroll for next</div></div>'
         + '<a class="dl2" href="https://drive.google.com/uc?export=download&id='+m.drive+'">⬇ Download</a></div>';
