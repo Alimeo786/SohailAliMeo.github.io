@@ -1685,7 +1685,6 @@
     paintMenu();
   }
   function openLogin(){
-    if(!socialReady()){ toast('Login is loading, try again in a moment'); return; }
     document.getElementById('lErr').classList.remove('show');
     var ob = document.getElementById('otpBox');
     if(ob) ob.style.display = window.OTP_WORKER_URL ? '' : 'none';
