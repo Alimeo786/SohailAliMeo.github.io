@@ -1824,7 +1824,10 @@
      The link is copied only if the user taps "Copy link". */
   var pendingShare = null;
   function doShare(title, text, url){
-    if(navigator.share){
+    if(window.Android && Android.shareText){
+      /* Inside Sohail Reels app: real Android share chooser (WhatsApp etc). */
+      Android.shareText(text + ' ' + url);
+    } else if(navigator.share){
       navigator.share({title: title, text: text, url: url}).catch(function(err){
         /* User closed the native sheet: do nothing. Any other failure
            falls back to our share sheet. */
