@@ -110,6 +110,17 @@
   .lerr{display:none;background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.5);color:#fda4af;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5}
   .lerr.show{display:block}
   .lnote{color:#94a3c7;font-size:12px;line-height:1.6;text-align:center}
+  .shareGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px}
+  .shareOpt{display:flex;align-items:center;gap:11px;background:#0f172a;border:1px solid #2b3555;border-radius:14px;padding:13px 12px;color:#eef2ff;font-size:15px;font-weight:800;text-decoration:none;cursor:pointer;text-align:left;width:100%}
+  .shareOpt:active{transform:scale(.97)}
+  .shareOpt .sIcon{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#fff}
+  .shareOpt.wa .sIcon{background:#25d366}
+  .shareOpt.tg .sIcon{background:#229ed9}
+  .shareOpt.fb .sIcon{background:#1877f2}
+  .shareOpt.x .sIcon{background:#000;border:1px solid #475569}
+  .shareOpt.cp{grid-column:1/-1;justify-content:center}
+  .shareOpt.cp .sIcon{background:#334155}
+  .shareSub{padding:14px 16px 0;color:#94a3c7;font-size:13px;line-height:1.5;word-break:break-word}
 
   /* ---------- Menu drawer ---------- */
   .menuBtn{position:absolute;left:14px;top:14px;width:46px;height:46px;border-radius:14px;border:1px solid rgba(125,211,252,.45);background:rgba(15,23,42,.72);color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:5;box-shadow:0 4px 18px rgba(0,0,0,.35)}
@@ -286,6 +297,19 @@
       <p>Watch AI story reels, like, comment and share with friends.</p>
       <p style="margin-top:10px">New reels and content update online automatically — no new APK download needed.</p>
       <p style="margin-top:10px;color:#94a3c7">AI Reels · Apps · Tools · Games</p>
+    </div>
+  </div>
+</div>
+<div class="cmodal" id="sModal" role="dialog" aria-modal="true" aria-label="Share">
+  <div class="cbox">
+    <div class="chead"><b>Share</b><button class="cclose" onclick="closeShareSheet()" aria-label="Close share">✕</button></div>
+    <div class="shareSub" id="shareSub"></div>
+    <div class="shareGrid">
+      <a class="shareOpt wa" id="shareWa" href="#" target="_blank" rel="noopener" onclick="closeShareSheet()"><span class="sIcon">💬</span>WhatsApp</a>
+      <a class="shareOpt tg" id="shareTg" href="#" target="_blank" rel="noopener" onclick="closeShareSheet()"><span class="sIcon">✈️</span>Telegram</a>
+      <a class="shareOpt fb" id="shareFb" href="#" target="_blank" rel="noopener" onclick="closeShareSheet()"><span class="sIcon">f</span>Facebook</a>
+      <a class="shareOpt x" id="shareX" href="#" target="_blank" rel="noopener" onclick="closeShareSheet()"><span class="sIcon">𝕏</span>X</a>
+      <button type="button" class="shareOpt cp" onclick="copyShareLink()"><span class="sIcon">🔗</span>Copy link</button>
     </div>
   </div>
 </div>
@@ -1776,18 +1800,9 @@
     window.scrollTo({top:0, behavior:'smooth'});
   }
   function shareApp(){
-    var url = 'https://sohailalimeo.dpdns.org/mods.html';
     closeMenu();
-    if(navigator.share){
-      navigator.share({title:'Sohail Reels', text:'Watch AI story reels on Sohail Reels', url:url}).catch(function(){});
-    } else if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(url).then(function(){ toast('App link copied ✓'); }, function(){ toast(url); });
-    } else {
-      var ta = document.createElement('textarea');
-      ta.value = url; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); toast('App link copied ✓'); } catch(e){ toast(url); }
-      document.body.removeChild(ta);
-    }
+    doShare('Sohail Reels', 'Watch AI story reels on Sohail Reels',
+      'https://sohailalimeo.dpdns.org/mods.html');
   }
   function openAbout(){
     closeMenu();
@@ -1803,19 +1818,64 @@
   });
   paintMenu();
 
-  function shareReel(num, name){
-    var url = 'https://sohailalimeo.dpdns.org/mods.html#reel-' + num;
-    var text = name + ' — watch on Sohail Reels';
+  /* Share: native share sheet when the browser/app provides one
+     (navigator.share). Android WebView usually does not, so there we
+     open our own sheet with WhatsApp / Telegram / Facebook / X.
+     The link is copied only if the user taps "Copy link". */
+  var pendingShare = null;
+  function doShare(title, text, url){
     if(navigator.share){
-      navigator.share({title: name, text: text, url: url}).catch(function(){});
-    } else if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(url).then(function(){ toast('Link copied ✓'); }, function(){ toast(url); });
+      navigator.share({title: title, text: text, url: url}).catch(function(err){
+        /* User closed the native sheet: do nothing. Any other failure
+           falls back to our share sheet. */
+        if(!err || err.name !== 'AbortError') openShareSheet(title, text, url);
+      });
+    } else {
+      openShareSheet(title, text, url);
+    }
+  }
+  function openShareSheet(title, text, url){
+    pendingShare = {title: title, text: text, url: url};
+    document.getElementById('shareSub').textContent = text;
+    document.getElementById('shareWa').href =
+      'https://wa.me/?text=' + encodeURIComponent(text + ' ' + url);
+    document.getElementById('shareTg').href =
+      'https://t.me/share/url?url=' + encodeURIComponent(url) +
+      '&text=' + encodeURIComponent(text);
+    document.getElementById('shareFb').href =
+      'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url);
+    document.getElementById('shareX').href =
+      'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) +
+      '&url=' + encodeURIComponent(url);
+    document.getElementById('sModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeShareSheet(){
+    document.getElementById('sModal').classList.remove('open');
+    if(!document.getElementById('feed').classList.contains('open'))
+      document.body.style.overflow = '';
+  }
+  function copyShareLink(){
+    if(!pendingShare) return;
+    var url = pendingShare.url;
+    closeShareSheet();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(
+        function(){ toast('Link copied ✓'); }, function(){ toast(url); });
     } else {
       var ta = document.createElement('textarea');
       ta.value = url; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); toast('Link copied ✓'); } catch(e){ toast(url); }
+      try { document.execCommand('copy'); toast('Link copied ✓'); }
+      catch(e){ toast(url); }
       document.body.removeChild(ta);
     }
+  }
+  document.getElementById('sModal').addEventListener('click', function(e){
+    if(e.target === this) closeShareSheet();
+  });
+  function shareReel(num, name){
+    doShare(name, name + ' — watch on Sohail Reels',
+      'https://sohailalimeo.dpdns.org/mods.html#reel-' + num);
   }
 
   var likeCache = {}; /* num -> {count:number|null, liked:bool} (what user sees) */
@@ -2117,7 +2177,7 @@
     if(e.target === this) closeComments();
   });
   document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape'){ closeComments(); closeLogin(); closeMenu(); closeAbout(); }
+    if(e.key === 'Escape'){ closeComments(); closeLogin(); closeMenu(); closeAbout(); closeShareSheet(); }
   });
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('.likeBtn,.commentBtn,.shareBtn') : null;
