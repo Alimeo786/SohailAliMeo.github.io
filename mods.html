@@ -1233,6 +1233,7 @@
     if(shown > renderLimit){ mb.style.display = 'block'; mb.textContent = 'Show more reels (' + (shown - renderLimit) + ' more)'; }
     else { mb.style.display = 'none'; }
     refreshLikeButtons();
+    refreshCommentCounts();
   }
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
   var feedBuilt = false, feedObserver = null;
@@ -1488,6 +1489,64 @@
       .then(function(){ btn.disabled = false; });
   }
 
+  /* Real comment counts on cards, e.g. "💬 Comments 2".
+     Counts come from Firestore via getCountFromServer (counts existing
+     comments without downloading them), cached per reel. Updated when a
+     comment is posted, when the comments list loads, and when the app
+     becomes visible again. */
+  var commentCountCache = {}; /* num -> count */
+  var commentCountPending = {};
+  function paintCommentCount(btn){
+    var c = commentCountCache[btn.getAttribute('data-num')];
+    btn.textContent = (c === undefined || c === null) ? '💬 Comments' : '💬 Comments ' + c;
+  }
+  function paintAllCommentCounts(){
+    document.querySelectorAll('.commentBtn').forEach(paintCommentCount);
+  }
+  function setCommentCount(num, count){
+    if(num === null || num === undefined || count === null || count === undefined || isNaN(count)) return;
+    commentCountCache[num] = Math.max(0, Math.floor(count));
+    paintAllCommentCounts();
+  }
+  function fetchCommentCounts(nums){
+    if(!socialReady() || !window.SocialBackend.getCommentCounts) return;
+    var need = [];
+    nums.forEach(function(n){
+      n = String(n);
+      if(!commentCountPending[n] && need.indexOf(n) === -1) need.push(n);
+    });
+    if(!need.length) return;
+    need.forEach(function(n){ commentCountPending[n] = true; });
+    window.SocialBackend.getCommentCounts(need).then(function(map){
+      need.forEach(function(n){
+        if(map && map[n] !== undefined && map[n] !== null) commentCountCache[n] = map[n];
+      });
+      paintAllCommentCounts();
+    }).catch(function(){}).then(function(){
+      need.forEach(function(n){ delete commentCountPending[n]; });
+    });
+  }
+  function refreshCommentCounts(){
+    var btns = document.querySelectorAll('.commentBtn');
+    btns.forEach(paintCommentCount);
+    if(!socialReady()) return;
+    var need = [];
+    btns.forEach(function(b){
+      var n = b.getAttribute('data-num');
+      if(commentCountCache[n] === undefined && need.indexOf(n) === -1) need.push(n);
+    });
+    if(need.length) fetchCommentCounts(need);
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden || !socialReady()) return;
+    var nums = [];
+    document.querySelectorAll('.commentBtn').forEach(function(b){
+      var n = b.getAttribute('data-num');
+      if(nums.indexOf(n) === -1) nums.push(n);
+    });
+    if(nums.length) fetchCommentCounts(nums);
+  });
+
   var commentReel = null, commentUnsub = null, lastPostAt = 0;
   function openComments(num, name){
     commentReel = num;
@@ -1510,6 +1569,9 @@
     }
     list.innerHTML = '<div class="cempty">Loading comments…</div>';
     commentUnsub = window.SocialBackend.watchComments(commentReel, function(items){
+      /* List is capped at 50: exact count when fewer, else ask server. */
+      if(items.length < 50) setCommentCount(commentReel, items.length);
+      else fetchCommentCounts([commentReel]);
       if(!items.length){
         list.innerHTML = '<div class="cempty">No comments yet.<br>Be the first to comment ❤️</div>';
         return;
@@ -1530,9 +1592,11 @@
     if(!text){ toast('Write a comment first'); return; }
     if(Date.now() - lastPostAt < 10000){ toast('Wait a few seconds, then post again'); return; }
     var btn = document.getElementById('cPost');
+    var reel = commentReel;
     btn.disabled = true;
-    window.SocialBackend.postComment(commentReel, name, text).then(function(){
+    window.SocialBackend.postComment(reel, name, text).then(function(){
       lastPostAt = Date.now();
+      fetchCommentCounts([reel]); /* card count updates after posting */
       var u = currentAuthUser();
       if(!u || u.isAnonymous){ try { localStorage.setItem('sr_name', name); } catch(e){} }
       document.getElementById('cText').value = '';
@@ -1557,6 +1621,7 @@
   window.addEventListener('social-ready', function(){
     likeCache = {};
     refreshLikeButtons();
+    refreshCommentCounts();
     if(commentReel) loadComments();
   });
 
@@ -1607,7 +1672,7 @@
       let currentUser = null;
       let anonSigningIn = false;
       const { doc, collection, getDoc, addDoc, query, orderBy, limit, onSnapshot,
-              runTransaction, serverTimestamp, increment } = fsMod;
+              runTransaction, serverTimestamp, increment, getCountFromServer } = fsMod;
 
       function publishAuth(user) {
         currentUser = user;
@@ -1654,6 +1719,18 @@
             tx.set(counterRef, { count: count + 1 }, { merge: true });
             return { count: count + 1, liked: true };
           });
+        },
+        async getCommentCounts(nums) {
+          /* Server-side count of comments/{reel}/items: includes comments
+             already in Firestore, without downloading each comment. */
+          const out = {};
+          await Promise.all(nums.map(async (n) => {
+            const snap = await getCountFromServer(
+              collection(db, 'comments', String(n), 'items')
+            );
+            out[n] = snap.data().count || 0;
+          }));
+          return out;
         },
         watchComments(num, onItems, onError) {
           const q = query(
