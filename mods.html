@@ -182,6 +182,49 @@
     <button class="menuItem" onclick="openAbout()"><span class="miIcon">ℹ️</span>About Sohail Reels</button>
   </nav>
 </div>
+<script>
+  /* Instant profile paint: show last known ID/photo from cache (or Guest)
+     immediately, before Firebase auth returns a few seconds later. */
+  (function(){
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem('sr_profile_cache_v1') || 'null'); } catch(e){}
+    if(!p || typeof p !== 'object') p = null;
+    if(p){
+      p.loggedIn = !!p.loggedIn;
+      p.name = String(p.name || (p.loggedIn ? 'User' : 'Guest')).slice(0, 60);
+      p.uid = (typeof p.uid === 'string') ? p.uid : null;
+      var ph = p.photo;
+      p.photo = (typeof ph === 'string' && ph.length <= 160000 &&
+        (/^data:image\/(jpeg|png|webp);base64,/.test(ph) || /^https:\/\//.test(ph))) ? ph : null;
+    }
+    window.__srCachedProfile = p;
+    var loggedIn = !!(p && p.loggedIn);
+    var name = p ? p.name : 'Guest';
+    var fallback = loggedIn ? (name.charAt(0).toUpperCase() || '?') : '👤';
+    function avatar(id){
+      var av = document.getElementById(id); if(!av) return;
+      if(p && p.photo){
+        av.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = p.photo; img.alt = '';
+        img.onerror = function(){ av.textContent = fallback; };
+        av.appendChild(img);
+      } else av.textContent = fallback;
+    }
+    document.getElementById('loginBtn').style.display = loggedIn ? 'none' : '';
+    document.getElementById('userChip').classList.add('show');
+    document.getElementById('userName').textContent = name;
+    document.getElementById('logoutBtn').style.display = loggedIn ? '' : 'none';
+    avatar('userAvatar');
+    document.getElementById('menuName').textContent = name;
+    document.getElementById('menuSub').textContent =
+      loggedIn ? 'Logged in' : 'Login to save your name in comments';
+    avatar('menuAvatar');
+    var mb = document.getElementById('menuAuthBtn');
+    mb.textContent = loggedIn ? 'Logout' : 'Login';
+    mb.classList.toggle('logout', loggedIn);
+  })();
+</script>
 <div class="wrap">
   <input class="search" id="search" type="search" placeholder="Search reels, apps, tools, games...">
   <div class="chips" id="chips">
@@ -1402,10 +1445,37 @@
     if(!u) return '';
     return u.displayName || (u.email ? u.email.split('@')[0] : 'User');
   }
+  /* Last known profile, cached so header/menu paint instantly on open.
+     Updated whenever Firebase auth or the profile doc loads. */
+  var PROFILE_CACHE_KEY = 'sr_profile_cache_v1';
+  var cachedProfile = window.__srCachedProfile || null;
+  var authKnown = false; /* true once Firebase auth state is known */
+  function saveProfileCache(loggedIn, name, photo, uid){
+    cachedProfile = {
+      loggedIn: !!loggedIn,
+      name: String(name || (loggedIn ? 'User' : 'Guest')).slice(0, 60),
+      photo: safePhotoUrl(photo),
+      uid: uid || null
+    };
+    try { localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(cachedProfile)); } catch(e){}
+  }
+  function guestDisplayName(u){
+    if(u && profileNameUid === u.uid && profileName) return profileName;
+    if(u && cachedProfile && !cachedProfile.loggedIn &&
+       cachedProfile.uid === u.uid && cachedProfile.name) return cachedProfile.name;
+    try {
+      var saved = (localStorage.getItem('sr_name') || '').trim();
+      if(saved) return saved.slice(0, 30);
+    } catch(e){}
+    return 'Guest';
+  }
   /* ---------- Profile picture (users/{uid} in Firestore) ---------- */
   var profilePhoto = null;      /* saved photo data URL for profilePhotoUid */
   var profilePhotoUid = null;
   var profileLoadedUid = null;  /* uid whose profile doc was loaded/loading */
+  var profileFetchedUid = null; /* uid whose profile doc finished loading */
+  var profileName = null;       /* saved name from users/{uid} */
+  var profileNameUid = null;
   function safePhotoUrl(v){
     if(typeof v !== 'string' || !v || v.length > 160000) return null;
     if(/^data:image\/(jpeg|png|webp);base64,/.test(v)) return v;
@@ -1415,6 +1485,11 @@
   function effectivePhoto(u){
     if(!u) return null;
     if(profilePhotoUid === u.uid && profilePhoto) return profilePhoto;
+    /* Until the profile doc loads, keep showing the cached photo for
+       this same account instead of flickering to Google/initial. */
+    if(profileFetchedUid !== u.uid && cachedProfile &&
+       cachedProfile.uid === u.uid && cachedProfile.photo)
+      return safePhotoUrl(cachedProfile.photo);
     return safePhotoUrl(u.photoURL);
   }
   function paintAvatarEl(av, photo, fallback){
@@ -1441,6 +1516,9 @@
       if(!now || now.uid !== uid) return; /* account changed while loading */
       profilePhoto = profile ? safePhotoUrl(profile.photo) : null;
       profilePhotoUid = uid;
+      profileName = (profile && profile.name) ? String(profile.name).slice(0, 30) : null;
+      profileNameUid = uid;
+      profileFetchedUid = uid;
       paintAuth();
     }).catch(function(){
       /* Photo is optional: keep Google/initial avatar, allow retry later. */
@@ -1506,6 +1584,8 @@
       var now = currentAuthUser();
       if(now && now.uid === uid){
         profilePhoto = dataUrl; profilePhotoUid = uid; profileLoadedUid = uid;
+        profileName = name.slice(0, 30); profileNameUid = uid;
+        profileFetchedUid = uid;
         paintAuth();
       }
       toast('Profile photo saved ✓');
@@ -1517,14 +1597,25 @@
   }
   function paintAuth(){
     var u = currentAuthUser();
-    var loggedIn = !!(u && !u.isAnonymous);
-    document.getElementById('loginBtn').style.display = loggedIn ? 'none' : '';
-    document.getElementById('userChip').classList.toggle('show', loggedIn);
-    if(loggedIn){
-      document.getElementById('userName').textContent = authDisplayName(u);
-      paintAvatarEl(document.getElementById('userAvatar'), effectivePhoto(u),
-        authDisplayName(u).charAt(0).toUpperCase() || '?');
+    var loggedIn, name, photo;
+    if(!u && !authKnown && cachedProfile){
+      /* Firebase has not answered yet: keep the cached ID on screen. */
+      loggedIn = !!cachedProfile.loggedIn;
+      name = cachedProfile.name || (loggedIn ? 'User' : 'Guest');
+      photo = safePhotoUrl(cachedProfile.photo);
+    } else {
+      loggedIn = !!(u && !u.isAnonymous);
+      name = loggedIn ? authDisplayName(u) : guestDisplayName(u);
+      photo = u ? effectivePhoto(u) : null;
+      if(u) saveProfileCache(loggedIn, name, photo, u.uid);
+      else if(authKnown) saveProfileCache(false, 'Guest', null, null);
     }
+    document.getElementById('loginBtn').style.display = loggedIn ? 'none' : '';
+    document.getElementById('userChip').classList.add('show');
+    document.getElementById('userName').textContent = name;
+    document.getElementById('logoutBtn').style.display = loggedIn ? '' : 'none';
+    paintAvatarEl(document.getElementById('userAvatar'), photo,
+      loggedIn ? (name.charAt(0).toUpperCase() || '?') : '👤');
     applyAuthToCommentName();
     paintMenu();
   }
@@ -1532,14 +1623,17 @@
     var input = document.getElementById('cName');
     if(!input) return;
     var u = currentAuthUser();
-    if(u && !u.isAnonymous){
+    if(!u && !authKnown && cachedProfile){
+      var cname = (cachedProfile.name || '').slice(0,30);
+      if(cachedProfile.loggedIn){ input.value = cname; input.readOnly = true; }
+      else { input.readOnly = false; if(cname && cname !== 'Guest') input.value = cname; }
+    } else if(u && !u.isAnonymous){
       input.value = authDisplayName(u).slice(0,30);
       input.readOnly = true;
     } else {
       input.readOnly = false;
-      var saved = '';
-      try { saved = localStorage.getItem('sr_name') || ''; } catch(e){}
-      if(saved) input.value = saved;
+      var gname = guestDisplayName(u);
+      if(gname && gname !== 'Guest') input.value = gname.slice(0,30);
     }
   }
   function openLogin(){
@@ -1622,7 +1716,10 @@
   document.getElementById('lModal').addEventListener('click', function(e){
     if(e.target === this) closeLogin();
   });
-  window.addEventListener('auth-changed', function(){ paintAuth(); loadProfilePhoto(); });
+  window.addEventListener('auth-changed', function(){
+    if(currentAuthUser() || socialReady()) authKnown = true;
+    paintAuth(); loadProfilePhoto();
+  });
 
   /* ---------- Menu drawer ---------- */
   function openMenu(){
@@ -1642,26 +1739,31 @@
   }
   function paintMenu(){
     var u = currentAuthUser();
-    var loggedIn = !!(u && !u.isAnonymous);
     var nameEl = document.getElementById('menuName');
     if(!nameEl) return;
     var subEl = document.getElementById('menuSub');
     var av = document.getElementById('menuAvatar');
     var btn = document.getElementById('menuAuthBtn');
-    if(loggedIn){
-      nameEl.textContent = authDisplayName(u);
-      subEl.textContent = u.email || 'Logged in';
-      paintAvatarEl(av, effectivePhoto(u),
-        authDisplayName(u).charAt(0).toUpperCase() || '?');
-      btn.textContent = 'Logout';
-      btn.classList.add('logout');
+    var loggedIn, name, sub, photo;
+    if(!u && !authKnown && cachedProfile){
+      /* Firebase has not answered yet: keep the cached ID on screen. */
+      loggedIn = !!cachedProfile.loggedIn;
+      name = cachedProfile.name || (loggedIn ? 'User' : 'Guest');
+      sub = loggedIn ? 'Logged in' : 'Login to save your name in comments';
+      photo = safePhotoUrl(cachedProfile.photo);
     } else {
-      nameEl.textContent = 'Guest';
-      subEl.textContent = 'Login to save your name in comments';
-      paintAvatarEl(av, effectivePhoto(u), '👤');
-      btn.textContent = 'Login';
-      btn.classList.remove('logout');
+      loggedIn = !!(u && !u.isAnonymous);
+      name = loggedIn ? authDisplayName(u) : guestDisplayName(u);
+      sub = loggedIn ? (u.email || 'Logged in')
+                     : 'Login to save your name in comments';
+      photo = u ? effectivePhoto(u) : null;
     }
+    nameEl.textContent = name;
+    subEl.textContent = sub;
+    paintAvatarEl(av, photo,
+      loggedIn ? (name.charAt(0).toUpperCase() || '?') : '👤');
+    btn.textContent = loggedIn ? 'Logout' : 'Login';
+    btn.classList.toggle('logout', loggedIn);
     document.querySelectorAll('[data-menu-cat]').forEach(function(item){
       item.classList.toggle('active', item.getAttribute('data-menu-cat') === currentCat);
     });
@@ -2020,7 +2122,7 @@
       lastPostAt = Date.now();
       fetchCommentCounts([reel]); /* card count updates after posting */
       var u = currentAuthUser();
-      if(!u || u.isAnonymous){ try { localStorage.setItem('sr_name', name); } catch(e){} }
+      if(!u || u.isAnonymous){ try { localStorage.setItem('sr_name', name); } catch(e){} paintAuth(); }
       document.getElementById('cText').value = '';
       toast('Comment posted ✓');
     }).catch(function(){ toast('Could not post. Try again.'); })
