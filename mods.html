@@ -286,18 +286,8 @@
     <div class="lform">
       <div class="lerr" id="lErr"></div>
       <button class="googleBtn" id="googleBtn" onclick="doGoogleLogin()">Continue with Google</button>
-      <div class="orRow">or with email</div>
-      <input id="lEmail" type="email" autocomplete="email" placeholder="Email">
-      <div class="passWrap">
-        <input id="lPass" type="password" autocomplete="current-password" placeholder="Password">
-        <button type="button" class="eyeBtn" id="eyeBtn" onclick="togglePassword()" aria-label="Show password" aria-pressed="false" title="Show password">👁</button>
-      </div>
-      <div class="lbtns">
-        <button class="cpost" id="emailLoginBtn" onclick="doEmailLogin(false)">Login</button>
-        <button class="createBtn" id="emailCreateBtn" onclick="doEmailLogin(true)">Create account</button>
-      </div>
       <div id="otpBox" style="display:none">
-        <div class="orRow">or login with email code</div>
+        <div class="orRow">login with email code</div>
         <input id="otpEmail" type="email" autocomplete="email" placeholder="Email for code">
         <button class="googleBtn" id="otpSendBtn" onclick="doSendOtp()">Send code to email</button>
         <div id="otpCodeRow" style="display:none">
