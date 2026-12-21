@@ -66,6 +66,7 @@
   </div>
   <div id="list"></div>
   <div class="empty" id="empty">Nothing found.</div>
+  <button id="moreBtn" onclick="showMore()" style="display:none;width:100%;padding:15px;border:none;border-radius:14px;background:#38bdf8;color:#082f49;font-weight:800;font-size:16px;cursor:pointer;margin:6px 0 14px">Show more reels</button>
   <div class="note">
     <b>Note:</b> Reels are real — tap Watch to play, Download to save. Apps, Tools and Games cards are samples for now. New content can be added here anytime —
     edit this page online and the app updates automatically, users do not download a new APK.
@@ -90,6 +91,96 @@
     {name:"AI Story Reel 8", cat:"Reels", size:"13.6 MB", drive:"1_5ew-4gbWbbH-_LVbtoQLw1jUeKGicJX"},
     {name:"AI Story Reel 9", cat:"Reels", size:"17.1 MB", drive:"1YRCohnn1tv5Tuk7ThouyGcLDL5vzsmRg"},
     {name:"AI Story Reel 10", cat:"Reels", size:"15.1 MB", drive:"1-MJc1Y1_Lu9rdUByoIJlXkEzJbxk4rhh"},
+    {name:"AI Story Reel 11", cat:"Reels", size:"11.9 MB", drive:"1HXkR6DGx_G9xWtfa607n0OE71y0ctuwz"},
+    {name:"AI Story Reel 12", cat:"Reels", size:"14.3 MB", drive:"1Y6oGLfB4FrOSjRarK18Iiuij5BBWLLsV"},
+    {name:"AI Story Reel 13", cat:"Reels", size:"13 MB", drive:"10jqx_PXxjzO7NyGZGbOMw31ePVgnRDt0"},
+    {name:"AI Story Reel 14", cat:"Reels", size:"13.9 MB", drive:"12uAYl3H50IUwHq5tf84a9FGOYYlqrDWb"},
+    {name:"AI Story Reel 15", cat:"Reels", size:"Video", drive:"1rhtuR2ywLHiX2r4N8D6H_lKobXLFVnFx"},
+    {name:"AI Story Reel 16", cat:"Reels", size:"Video", drive:"1aygpYe70D4zD_DukzdqeODL2PJQV6eEW"},
+    {name:"AI Story Reel 17", cat:"Reels", size:"Video", drive:"1vsVW4TKjQSC7ropGOnANHYnacWLyPC9S"},
+    {name:"AI Story Reel 18", cat:"Reels", size:"Video", drive:"1tFLNtfE8ZjhLsHSM6waB2cbX9krD6p2R"},
+    {name:"AI Story Reel 19", cat:"Reels", size:"Video", drive:"16PDif8rXFpeJCXUCtWisJ_bXvc4L3PEV"},
+    {name:"AI Story Reel 20", cat:"Reels", size:"Video", drive:"1EdJX6OIIPwUPYKSs7PjthNBFbrWe4rH_"},
+    {name:"AI Story Reel 21", cat:"Reels", size:"Video", drive:"1FuLYF8Kleg33wPyaL8qBFUoKmdbgJrnX"},
+    {name:"AI Story Reel 22", cat:"Reels", size:"Video", drive:"1EE2U10cKwgIRU8Wd2RE07fg0knQ8h62D"},
+    {name:"AI Story Reel 23", cat:"Reels", size:"Video", drive:"1d-bvjp6m1pg9uPbycOTody6PrABbWxp2"},
+    {name:"AI Story Reel 24", cat:"Reels", size:"Video", drive:"143oSKqjEBlADhRgUAFrAyQD3KrP78v08"},
+    {name:"AI Story Reel 25", cat:"Reels", size:"Video", drive:"1NSAdAGB7ntaAr8TpHKPi0ZUhocyM1OWS"},
+    {name:"AI Story Reel 26", cat:"Reels", size:"Video", drive:"1RUeSKxlkNxmzJD58FoqUL3UiwaZfDlsd"},
+    {name:"AI Story Reel 27", cat:"Reels", size:"Video", drive:"1_Pdj9Wcq7zKmx85OrSY0jWzYa1HsKVq_"},
+    {name:"AI Story Reel 28", cat:"Reels", size:"Video", drive:"1micwE-6pSsnA7sAuNohSkSQE3V9qqJi9"},
+    {name:"AI Story Reel 29", cat:"Reels", size:"Video", drive:"1Rcxc9lrz1OSyqUSqkgdZhJidH-SOOM_s"},
+    {name:"AI Story Reel 30", cat:"Reels", size:"Video", drive:"1jP_jxC9b4Rx3ceATm_kHxuVLoIlb2uOd"},
+    {name:"AI Story Reel 31", cat:"Reels", size:"Video", drive:"1_iSOchDoLsdbuScZfxcAL9XAi-8NXte7"},
+    {name:"AI Story Reel 32", cat:"Reels", size:"Video", drive:"1aYR7irbzEnlvMf7_8Vk74hBIgvhlYNj1"},
+    {name:"AI Story Reel 33", cat:"Reels", size:"Video", drive:"1N3Fyd_fN4ZBDGevP2lJ5IVUQydnkU4f8"},
+    {name:"AI Story Reel 34", cat:"Reels", size:"Video", drive:"1cpzyoalTrwxx-dk67SDJk-HkcfLdDYt5"},
+    {name:"AI Story Reel 35", cat:"Reels", size:"Video", drive:"1i-U3OJcwsRit8YOEP7kiXOlCzZlXyUwj"},
+    {name:"AI Story Reel 36", cat:"Reels", size:"Video", drive:"1OgJNR-xDTJeHttxut9sNCqO1m5Rd_GiY"},
+    {name:"AI Story Reel 37", cat:"Reels", size:"Video", drive:"1sDNRla838pF4IC0mEHdAzScDRbG0c_kN"},
+    {name:"AI Story Reel 38", cat:"Reels", size:"Video", drive:"1MnBbt6L-o4eS2JkBvEHIbM5y9WsYeBWq"},
+    {name:"AI Story Reel 39", cat:"Reels", size:"Video", drive:"1dSF9w55iX_T5WtpKsEJxlhcBWIw5lLbU"},
+    {name:"AI Story Reel 40", cat:"Reels", size:"Video", drive:"1c7p7sv8859NNAfocI0yKRohNXSxr_I7D"},
+    {name:"AI Story Reel 41", cat:"Reels", size:"Video", drive:"19_gQIv9W7_NnhxPh0sdYuL9jRFI6Wwyd"},
+    {name:"AI Story Reel 42", cat:"Reels", size:"Video", drive:"1FMBJo0caJvQ4XVdTjuP1woRtE7rZLIej"},
+    {name:"AI Story Reel 43", cat:"Reels", size:"Video", drive:"117sc3tsgXOiE369zVKt9rZNR5keFiIGu"},
+    {name:"AI Story Reel 44", cat:"Reels", size:"Video", drive:"1L7LWMiIdSV4XqJsaJYPOd-iEGm-YSD47"},
+    {name:"AI Story Reel 45", cat:"Reels", size:"Video", drive:"1N2V7mnyc5CW4EEcZEIKjpL5WL7bQNf2S"},
+    {name:"AI Story Reel 46", cat:"Reels", size:"Video", drive:"1m0Jc-0Iu6yh4DS6FfCTgRts5QQ-LTF6G"},
+    {name:"AI Story Reel 47", cat:"Reels", size:"Video", drive:"1tLI3j5zMzM9OPRYfHi2cGBTKaXYa-PYp"},
+    {name:"AI Story Reel 48", cat:"Reels", size:"Video", drive:"1FUvBCwTq3rbjeqtwX5LSW6w-lbiBsKgD"},
+    {name:"AI Story Reel 49", cat:"Reels", size:"Video", drive:"1mA_hVGdsit-3OYpLeWREggT014K9We5a"},
+    {name:"AI Story Reel 50", cat:"Reels", size:"Video", drive:"1zoDkmsFJQR0GWWBXbXsO6OLgf2_o09Ed"},
+    {name:"AI Story Reel 51", cat:"Reels", size:"Video", drive:"1GOmJzp3dPa6MdmCEn2Hbs_ZgaaL8OXYv"},
+    {name:"AI Story Reel 52", cat:"Reels", size:"Video", drive:"1zr72k84pMsiSDA-qR5nuwbvJYkoRXoY8"},
+    {name:"AI Story Reel 53", cat:"Reels", size:"Video", drive:"17CSEkvqtevQBAiQDB6UvYOKIL6PhDRi7"},
+    {name:"AI Story Reel 54", cat:"Reels", size:"Video", drive:"1hfQcPJ1GzwcoLX6NuAqA06rAe5KgIrCm"},
+    {name:"AI Story Reel 55", cat:"Reels", size:"Video", drive:"17Lr9m6BGEOhrzMMgjpJ1CUu63r6YVBb_"},
+    {name:"AI Story Reel 56", cat:"Reels", size:"Video", drive:"1He3-DyBWMZetdbJGH_YCAr8XjbJokdsp"},
+    {name:"AI Story Reel 57", cat:"Reels", size:"Video", drive:"1U68v8aHgZk4fRLhfqCh9n1MYSNwXIU-b"},
+    {name:"AI Story Reel 58", cat:"Reels", size:"Video", drive:"1W93ONlAVbji0um1rwZdN3Y3La6QjGLfK"},
+    {name:"AI Story Reel 59", cat:"Reels", size:"Video", drive:"17fMl4flMlYo1I9YJVJWo_b9lv-Xo_z5B"},
+    {name:"AI Story Reel 60", cat:"Reels", size:"Video", drive:"1VEyUqMQ1RbyAk5vzh6i77zCpAX0-6kwD"},
+    {name:"AI Story Reel 61", cat:"Reels", size:"Video", drive:"1MudE-V3Y_lbVmzhCDgKU_XLruHCWrOka"},
+    {name:"AI Story Reel 62", cat:"Reels", size:"Video", drive:"17l4pFBd3dkKHQaH1svhCJfrY0n7E7jKj"},
+    {name:"AI Story Reel 63", cat:"Reels", size:"Video", drive:"1BVkTOspKb8QVnTCAbIk9i7uiSpz8mKK"},
+    {name:"AI Story Reel 64", cat:"Reels", size:"Video", drive:"1rFtYXqFjiZv0542qrC7-oB5YEXFaewLI"},
+    {name:"AI Story Reel 65", cat:"Reels", size:"Video", drive:"1ueL4xw0XzrGM0H9gJNXDfIwQhtjpReFR"},
+    {name:"AI Story Reel 66", cat:"Reels", size:"Video", drive:"1qaCa2l09_1KwgvjxKELhf1jeulkvf-Ct"},
+    {name:"AI Story Reel 67", cat:"Reels", size:"Video", drive:"1tRX2E_MGKkf1xsHadAyw1v6NkBT2bPf3"},
+    {name:"AI Story Reel 68", cat:"Reels", size:"Video", drive:"1YDue-AISHRJUiSSofbiNfRSbBw7u-Fod"},
+    {name:"AI Story Reel 69", cat:"Reels", size:"Video", drive:"1bZCA2eUNFoAr2tI4JxGTFwsdUM_qDVQ0"},
+    {name:"AI Story Reel 70", cat:"Reels", size:"Video", drive:"1ZdkcyWeCReLlqASppkvsVlUBS5fbqLnl"},
+    {name:"AI Story Reel 71", cat:"Reels", size:"Video", drive:"1Cf8mD9_j2CFR3E8DfTw7GCmcLOP9iUIn"},
+    {name:"AI Story Reel 72", cat:"Reels", size:"Video", drive:"1LsilYgVJDcYbyIM_Cf2l2XssdJ8VRHND"},
+    {name:"AI Story Reel 73", cat:"Reels", size:"Video", drive:"1K5V68pS3CLHUr3B81AbjnAvMqWNsVRi0"},
+    {name:"AI Story Reel 74", cat:"Reels", size:"Video", drive:"1EmeJZ61syk7SYNiAAPD3p-JWCi1Qe5kC"},
+    {name:"AI Story Reel 75", cat:"Reels", size:"Video", drive:"10PeIpWIvR7-dQtmR48qwACr1tjmwb_VR"},
+    {name:"AI Story Reel 76", cat:"Reels", size:"Video", drive:"1O0AuwlswujT2JxRsFLA21EvLc_3E3n8n"},
+    {name:"AI Story Reel 77", cat:"Reels", size:"Video", drive:"1JbNeiH3Tr2hrdor3UqP4IW0_OC1FghzU"},
+    {name:"AI Story Reel 78", cat:"Reels", size:"Video", drive:"1F4iLGZSHzl-WZL9jQPVw6z83ccqaGn1l"},
+    {name:"AI Story Reel 79", cat:"Reels", size:"Video", drive:"1GAg-7PSNnE6wI-ksQCDsrQfjMAJgT-S5"},
+    {name:"AI Story Reel 80", cat:"Reels", size:"Video", drive:"1aNkQYA_MAItAFPnvVFi9ti3R5rMMg2Oq"},
+    {name:"AI Story Reel 81", cat:"Reels", size:"Video", drive:"1D-zlx9BXM6ZZtuOEi8F21oZdmgEEV32g"},
+    {name:"AI Story Reel 82", cat:"Reels", size:"Video", drive:"1omc7WlbUWfmDYJ9hYyYdKMO5RiDQT-cz"},
+    {name:"AI Story Reel 83", cat:"Reels", size:"Video", drive:"157fRZRLOKwwVk74cBgpelTdIlhs2luU1"},
+    {name:"AI Story Reel 84", cat:"Reels", size:"Video", drive:"1uV28-lAdjiyv7ls1bCbOmg2PhZwhRN6f"},
+    {name:"AI Story Reel 85", cat:"Reels", size:"Video", drive:"1-MNAkRwBeHQt1wT9ubVkP2Ul86SwQHgX"},
+    {name:"AI Story Reel 86", cat:"Reels", size:"Video", drive:"1CF6Lao-Lw5YxOkWxa8EqfK5CdvgKH5Hw"},
+    {name:"AI Story Reel 87", cat:"Reels", size:"Video", drive:"1yr6mJZrmeKsVKr8f7HDgSpF0Bs0xlXXH"},
+    {name:"AI Story Reel 88", cat:"Reels", size:"Video", drive:"1SKczkwd8rcbjqdAk2WVYLT3Bse2iUFfq"},
+    {name:"AI Story Reel 89", cat:"Reels", size:"Video", drive:"13O7SNpdH67yqEOAIyq4EoLoeKbBWkNxW"},
+    {name:"AI Story Reel 90", cat:"Reels", size:"Video", drive:"1ed6moJLCJpklUsP8TSxWBNwldouD4QA2"},
+    {name:"AI Story Reel 91", cat:"Reels", size:"Video", drive:"1LnlQIEmq6n1OcR5UGSF12rPP-jG6yzZ1"},
+    {name:"AI Story Reel 92", cat:"Reels", size:"Video", drive:"1UVYqt-_ZFHYx5b5pfNLGPDU_w3S_kvNl"},
+    {name:"AI Story Reel 93", cat:"Reels", size:"Video", drive:"1zsTR6TCAkzN-ru6jEpmuYNd1qbRaVDxF"},
+    {name:"AI Story Reel 94", cat:"Reels", size:"Video", drive:"1mjoe9YmD_vd9Ny5ZzXWFoQOHwt-ZEh7M"},
+    {name:"AI Story Reel 95", cat:"Reels", size:"Video", drive:"1oYdaC9RYLNBK-yC9UeOaHiOd7xzp9RSf"},
+    {name:"AI Story Reel 96", cat:"Reels", size:"Video", drive:"1XwH0u6xvGuozYdu3pN7vkjv1SGY976L3"},
+    {name:"AI Story Reel 97", cat:"Reels", size:"Video", drive:"1H8ghRQTtStPp1EWWCsi6MjpZhalN40is"},
+    {name:"AI Story Reel 98", cat:"Reels", size:"Video", drive:"1FNskqOA95M5XdejLFo5P45jgQYY7hhYI"},
+    {name:"AI Story Reel 99", cat:"Reels", size:"Video", drive:"1C7lnWMeUW6xR5X7PQPzhsyEd2HdDK9Rz"},
+    {name:"AI Story Reel 100", cat:"Reels", size:"Video", drive:"15ORL_v-iYhCnBwKoc5ElCDTmMMmBEw8S"},
     {name:"Sample Game Mod", cat:"Games", version:"v1.0", size:"45 MB", icon:"🎮"},
     {name:"Sample Racing Mod", cat:"Games", version:"v2.1", size:"120 MB", icon:"🏎️"},
     {name:"Sample App Mod", cat:"Apps", version:"v3.0", size:"18 MB", icon:"📱"},
@@ -98,6 +189,7 @@
     {name:"Sample Cleaner Tool", cat:"Tools", version:"v4.0", size:"11 MB", icon:"🧹"}
   ];
   var currentCat = "All";
+  var renderLimit = 30;
   function render(){
     var q = document.getElementById('search').value.toLowerCase();
     var html = "", shown = 0;
@@ -105,6 +197,7 @@
       if(currentCat !== "All" && m.cat !== currentCat) return;
       if(q && m.name.toLowerCase().indexOf(q) === -1) return;
       shown++;
+      if(shown > renderLimit) return;
       if(m.drive){
         html += '<div class="card"><img class="thumb" loading="lazy" src="https://drive.google.com/thumbnail?id='+m.drive+'&sz=w300" alt="">'
           + '<div class="info"><h3>'+m.name+'</h3>'
@@ -122,6 +215,9 @@
     });
     document.getElementById('list').innerHTML = html;
     document.getElementById('empty').style.display = shown ? 'none' : 'block';
+    var mb = document.getElementById('moreBtn');
+    if(shown > renderLimit){ mb.style.display = 'block'; mb.textContent = 'Show more reels (' + (shown - renderLimit) + ' more)'; }
+    else { mb.style.display = 'none'; }
   }
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
   var feedBuilt = false, feedObserver = null;
@@ -175,13 +271,15 @@
     document.querySelectorAll('.slide iframe').forEach(function(v){ v.removeAttribute('src'); });
     document.getElementById('feed').classList.remove('open');
   }
-  document.getElementById('search').addEventListener('input', render);
+  function showMore(){ renderLimit += 30; render(); }
+  document.getElementById('search').addEventListener('input', function(){ renderLimit = 30; render(); });
   document.getElementById('chips').addEventListener('click', function(e){
     if(e.target.classList.contains('chip')){
       var chips = document.querySelectorAll('.chip');
       chips.forEach(function(c){ c.classList.remove('active'); });
       e.target.classList.add('active');
       currentCat = e.target.getAttribute('data-cat');
+      renderLimit = 30;
       render();
     }
   });
