@@ -282,7 +282,7 @@
 </div>
 <div class="cmodal center" id="lModal" role="dialog" aria-modal="true" aria-label="Login">
   <div class="cbox lbox">
-    <div class="chead"><b>Login to Sohail Reels</b><button class="cclose" onclick="closeLogin()" aria-label="Close login">✕</button></div>
+    <div class="chead"><b id="loginTitle">Login to Sohail Reels</b><button class="cclose" onclick="closeLogin()" aria-label="Close login">✕</button></div>
     <div class="lform">
       <div class="lerr" id="lErr"></div>
       <button class="googleBtn" id="googleBtn" onclick="doGoogleLogin()">Continue with Google</button>
@@ -291,7 +291,7 @@
         <input id="otpEmail" type="email" autocomplete="email" placeholder="Email">
         <input id="authPassword" type="password" autocomplete="current-password" placeholder="Password">
         <button class="cpost" id="emailLoginBtn" style="width:100%" onclick="doEmailLogin(false)">Login</button>
-        <button class="googleBtn" id="emailCreateBtn" onclick="doEmailLogin(true)">Create new account</button>
+        <button class="googleBtn" id="emailCreateBtn" onclick="showCreatePage()">Create new account</button>
         <button class="googleBtn" id="forgotBtn" onclick="doForgot()">Forgot password?</button>
         <div id="otpCodeRow" style="display:none">
           <div class="lnote">Code sent to your email. Check Spam also. Write code to create account.</div>
@@ -299,7 +299,19 @@
           <button class="cpost" id="otpVerifyBtn" style="width:100%" onclick="doVerifyOtp()">Verify code &amp; create account</button>
         </div>
       </div>
-      <div class="lnote">Login is optional. Guest can watch, like and comment without login.</div>
+      <div id="createPage" style="display:none">
+        <div class="orRow">create new account</div>
+        <input id="createEmail" type="email" autocomplete="email" placeholder="Email">
+        <input id="createPassword" type="password" autocomplete="new-password" placeholder="Create password (6+ letters)">
+        <button class="cpost" id="createSendBtn" style="width:100%" onclick="doCreateAccount()">Send OTP code</button>
+        <div id="createCodeRow" style="display:none">
+          <div class="lnote">Code sent to your email. Check Spam also.</div>
+          <input id="createCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from email">
+          <button class="cpost" id="createVerifyBtn" style="width:100%" onclick="doVerifyCreate()">Verify code &amp; create account</button>
+        </div>
+        <button class="googleBtn" onclick="showLoginPage()">Back to login</button>
+      </div>
+      <div class="lnote" id="loginNote">Login is optional. Guest can watch, like and comment without login.</div>
     </div>
   </div>
 </div>
@@ -1675,6 +1687,10 @@
     document.getElementById('lErr').classList.remove('show');
     var ob = document.getElementById('otpBox');
     if(ob) ob.style.display = window.OTP_WORKER_URL ? '' : 'none';
+    var cp=document.getElementById('createPage'); if(cp) cp.style.display='none';
+    var gb=document.getElementById('googleBtn'); if(gb) gb.style.display='';
+    var ln=document.getElementById('loginNote'); if(ln) ln.style.display='';
+    var lt=document.getElementById('loginTitle'); if(lt) lt.textContent='Login to Sohail Reels';
     document.getElementById('lModal').classList.add('open');
   }
   function closeLogin(){
@@ -1763,6 +1779,35 @@
     });
   }
   var pendingCreate = null;
+  function showCreatePage(){
+    document.getElementById('googleBtn').style.display='none';
+    document.getElementById('otpBox').style.display='none';
+    document.getElementById('loginNote').style.display='none';
+    document.getElementById('createPage').style.display='';
+    document.getElementById('loginTitle').textContent='Create account';
+    document.getElementById('lErr').classList.remove('show');
+  }
+  function showLoginPage(){
+    document.getElementById('googleBtn').style.display='';
+    document.getElementById('otpBox').style.display='';
+    document.getElementById('loginNote').style.display='';
+    document.getElementById('createPage').style.display='none';
+    document.getElementById('loginTitle').textContent='Login to Sohail Reels';
+    document.getElementById('lErr').classList.remove('show');
+  }
+  function doCreateAccount(){
+    var email=document.getElementById('createEmail').value.trim();
+    var password=document.getElementById('createPassword').value;
+    if(!email||email.indexOf('@')<1){loginError('Write your email first.');return;}
+    if(!password||password.length<6){loginError('Password must be 6 or more letters.');return;}
+    pendingCreate={email:email,password:password};
+    document.getElementById('otpEmail').value=email;
+    doSendOtp();
+  }
+  function doVerifyCreate(){
+    document.getElementById('otpCode').value=document.getElementById('createCode').value;
+    doVerifyOtp();
+  }
   function doEmailLogin(create){
     if(!socialReady()){ loginError('Login is loading, try again in a moment.'); return; }
     var email = document.getElementById('otpEmail').value.trim();
@@ -1792,22 +1837,22 @@
     document.getElementById('lErr').classList.remove('show');
     setLoginBusy(true);
     otpFetch('/send-otp', {email: email}).then(function(){
-      document.getElementById('otpCodeRow').style.display = '';
+      document.getElementById('otpCodeRow').style.display = ''; var cr=document.getElementById('createCodeRow'); if(cr) cr.style.display='';
       document.getElementById('otpCode').value = '';
       document.getElementById('otpCode').focus();
       toast('Code sent ✓ Check email and Spam');
-      var btn = document.getElementById('emailCreateBtn');
+      var btn = document.getElementById('createSendBtn');
       var left = 60;
       btn.disabled = true; btn.textContent = 'Send code again (' + left + 's)';
       clearInterval(otpResendTimer);
       otpResendTimer = setInterval(function(){
         left--;
-        if(left <= 0){ clearInterval(otpResendTimer); btn.disabled = false; btn.textContent = 'Create new account'; }
+        if(left <= 0){ clearInterval(otpResendTimer); btn.disabled = false; btn.textContent = 'Send OTP code'; }
         else btn.textContent = 'Send code again (' + left + 's)';
       }, 1000);
     }).catch(function(err){ loginError(err.message || 'Could not send code. Try again.'); })
       .then(function(){ setLoginBusy(false);
-        var b = document.getElementById('emailCreateBtn');
+        var b = document.getElementById('createSendBtn');
         if(b && /Send code again \(/.test(b.textContent)) b.disabled = true;
       });
   }
