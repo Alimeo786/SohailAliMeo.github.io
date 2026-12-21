@@ -287,14 +287,16 @@
       <div class="lerr" id="lErr"></div>
       <button class="googleBtn" id="googleBtn" onclick="doGoogleLogin()">Continue with Google</button>
       <div id="otpBox" style="display:none">
-        <div class="orRow">login with email code</div>
-        <input id="otpEmail" type="email" autocomplete="email" placeholder="Email for code">
-        <button class="googleBtn" id="otpSendBtn" onclick="doSendOtp()">Send code to email</button>
+        <div class="orRow">email and password</div>
+        <input id="otpEmail" type="email" autocomplete="email" placeholder="Email">
+        <input id="authPassword" type="password" autocomplete="current-password" placeholder="Password">
+        <button class="cpost" id="emailLoginBtn" style="width:100%" onclick="doEmailLogin(false)">Login</button>
+        <button class="googleBtn" id="emailCreateBtn" onclick="doEmailLogin(true)">Create new account</button>
         <div id="otpCodeRow" style="display:none">
+          <div class="lnote">Code sent to your email. Check Spam also. Write code to create account.</div>
           <input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from email">
-          <button class="cpost" id="otpVerifyBtn" style="width:100%" onclick="doVerifyOtp()">Verify code &amp; login</button>
+          <button class="cpost" id="otpVerifyBtn" style="width:100%" onclick="doVerifyOtp()">Verify code &amp; create account</button>
         </div>
-        <div class="lnote">No password. Code comes in email, check Spam folder also.</div>
       </div>
       <div class="lnote">Login is optional. Guest can watch, like and comment without login.</div>
     </div>
@@ -1759,6 +1761,21 @@
       throw err;
     });
   }
+  var pendingCreate = null;
+  function doEmailLogin(create){
+    if(!socialReady()){ loginError('Login is loading, try again in a moment.'); return; }
+    var email = document.getElementById('otpEmail').value.trim();
+    var password = document.getElementById('authPassword').value;
+    if(!email || email.indexOf('@') < 1){ loginError('Write your email first.'); return; }
+    if(!password || password.length < 6){ loginError('Password must be 6 or more letters.'); return; }
+    document.getElementById('lErr').classList.remove('show');
+    if(create){ pendingCreate = {email: email, password: password}; doSendOtp(); return; }
+    setLoginBusy(true);
+    window.SocialBackend.loginEmail(email, password, false).then(function(){
+      authKnown = true; paintAuth(); loadProfilePhoto(); closeLogin(); toast('Welcome \u2713');
+    }).catch(function(err){ loginError(friendlyAuthError(err)); })
+      .then(function(){ setLoginBusy(false); });
+  }
   function doSendOtp(){
     if(!window.OTP_WORKER_URL){ loginError('OTP login is not ready yet.'); return; }
     var email = document.getElementById('otpEmail').value.trim();
@@ -1770,19 +1787,19 @@
       document.getElementById('otpCode').value = '';
       document.getElementById('otpCode').focus();
       toast('Code sent ✓ Check email and Spam');
-      var btn = document.getElementById('otpSendBtn');
+      var btn = document.getElementById('emailCreateBtn');
       var left = 60;
-      btn.disabled = true; btn.textContent = 'Send again (' + left + 's)';
+      btn.disabled = true; btn.textContent = 'Send code again (' + left + 's)';
       clearInterval(otpResendTimer);
       otpResendTimer = setInterval(function(){
         left--;
-        if(left <= 0){ clearInterval(otpResendTimer); btn.disabled = false; btn.textContent = 'Send code again'; }
-        else btn.textContent = 'Send again (' + left + 's)';
+        if(left <= 0){ clearInterval(otpResendTimer); btn.disabled = false; btn.textContent = 'Create new account'; }
+        else btn.textContent = 'Send code again (' + left + 's)';
       }, 1000);
     }).catch(function(err){ loginError(err.message || 'Could not send code. Try again.'); })
       .then(function(){ setLoginBusy(false);
-        var b = document.getElementById('otpSendBtn');
-        if(b && /Send again \(/.test(b.textContent)) b.disabled = true;
+        var b = document.getElementById('emailCreateBtn');
+        if(b && /Send code again \(/.test(b.textContent)) b.disabled = true;
       });
   }
   function doVerifyOtp(){
@@ -1792,12 +1809,13 @@
     if(!/^\d{6}$/.test(code)){ loginError('Write the 6-digit code from email.'); return; }
     document.getElementById('lErr').classList.remove('show');
     setLoginBusy(true);
+    if(!pendingCreate || pendingCreate.email !== email){ loginError('Write email and password, tap Create new account first.'); return; }
     otpFetch('/verify-otp', {email: email, code: code}).then(function(data){
-      return window.SocialBackend.loginOtp(data.token, data.email || email);
+      return window.SocialBackend.loginEmail(pendingCreate.email, pendingCreate.password, true);
     }).then(function(){
-      document.getElementById('otpCode').value = '';
+      document.getElementById('otpCode').value = ''; pendingCreate = null;
       authKnown = true; paintAuth(); loadProfilePhoto();
-      closeLogin(); toast('Welcome ✓');
+      closeLogin(); toast('Account created \u2713 Welcome');
     }).catch(function(err){ loginError(err.message || friendlyAuthError(err)); })
       .then(function(){ setLoginBusy(false); });
   }
@@ -2759,19 +2777,15 @@
             } else {
               await authMod.createUserWithEmailAndPassword(auth, email, password);
             }
-            /* Email must be real: verify before account can be used. */
-            try { await authMod.sendEmailVerification(auth.currentUser); } catch (e) {}
-            await authMod.signOut(auth);
-            const e = new Error('verify'); e.code = 'verify-email'; throw e;
+            /* Email already verified by OTP code before creating. */
+            try {
+              const name = String(email || '').split('@')[0].slice(0, 30) || 'User';
+              await setDoc(doc(db, 'users', auth.currentUser.uid), { name: name, email: String(email || ''), updatedAt: serverTimestamp() }, { merge: true });
+            } catch (e) {}
           }
           /* Login only signs in to an existing verified account.
              It must never create/link a new account. */
-          const res = await authMod.signInWithEmailAndPassword(auth, email, password);
-          if (!res.user.emailVerified) {
-            try { await authMod.sendEmailVerification(res.user); } catch (e) {}
-            await authMod.signOut(auth);
-            const e = new Error('verify'); e.code = 'verify-email'; throw e;
-          }
+          await authMod.signInWithEmailAndPassword(auth, email, password);
         },
         async loginOtp(token, email) {
           /* Custom-token sign-in replaces the guest account (guest likes
