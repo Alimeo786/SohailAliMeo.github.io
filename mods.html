@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sohail Reels</title>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   body{background:#0b0e17;color:#eef2ff;min-height:100vh}
@@ -1456,6 +1460,58 @@
   var likeServer = {}; /* num -> last state confirmed by Firestore */
   var likePending = {}; /* num -> token while a background sync is running */
   var likeGen = 0; /* bumped on auth change so stale results are ignored */
+  /* Instant paint on reopen: last known like/comment counts are kept in
+     localStorage and shown immediately, then refreshed from Firestore in
+     the background. Cached entries are marked stale until the server
+     confirms them this session, so correctness is unchanged. */
+  var SOCIAL_CACHE_KEY = 'sr_social_cache_v1';
+  var cachedUid = null;
+  var likeStale = {}; /* num -> true while cached value awaits server refresh */
+  var likeFetchPending = {};
+  var commentCountStale = {};
+  var saveCacheTimer = null;
+  function saveSocialCache(){
+    clearTimeout(saveCacheTimer);
+    saveCacheTimer = setTimeout(function(){
+      try {
+        var likes = {};
+        Object.keys(likeCache).forEach(function(n){
+          var st = likeCache[n];
+          if(st && st.count !== null && st.count !== undefined)
+            likes[n] = {count: st.count, liked: !!st.liked};
+        });
+        localStorage.setItem(SOCIAL_CACHE_KEY, JSON.stringify({
+          uid: cachedUid, likes: likes, comments: commentCountCache
+        }));
+      } catch(e){}
+    }, 250);
+  }
+  function loadSocialCache(){
+    try {
+      var raw = localStorage.getItem(SOCIAL_CACHE_KEY);
+      if(!raw) return;
+      var data = JSON.parse(raw);
+      cachedUid = data.uid || null;
+      Object.keys(data.likes || {}).forEach(function(n){
+        var st = data.likes[n];
+        if(st && typeof st.count === 'number'){
+          likeCache[n] = {count: Math.max(0, Math.floor(st.count)), liked: !!st.liked};
+          likeStale[n] = true;
+        }
+      });
+      Object.keys(data.comments || {}).forEach(function(n){
+        var c = data.comments[n];
+        if(typeof c === 'number'){
+          commentCountCache[n] = Math.max(0, Math.floor(c));
+          commentCountStale[n] = true;
+        }
+      });
+    } catch(e){}
+  }
+  function deferIdle(fn){
+    if(window.requestIdleCallback) requestIdleCallback(fn, {timeout: 1500});
+    else setTimeout(fn, 600);
+  }
   function paintLike(btn){
     var st = likeCache[btn.getAttribute('data-num')];
     if(st){
@@ -1470,28 +1526,45 @@
   function paintLikeNum(num){
     document.querySelectorAll('.likeBtn[data-num="'+num+'"]').forEach(paintLike);
   }
-  function refreshLikeButtons(){
-    var btns = document.querySelectorAll('.likeBtn');
-    btns.forEach(paintLike);
-    if(!socialReady()) return;
-    var need = [];
-    btns.forEach(function(b){
-      var n = b.getAttribute('data-num');
-      if(!likeCache[n] && need.indexOf(n) === -1) need.push(n);
-    });
+  function fetchLikes(need){
+    need = need.filter(function(n){ return !likeFetchPending[n]; });
     if(!need.length) return;
-    need.forEach(function(n){ likeCache[n] = {count:null, liked:false}; });
+    need.forEach(function(n){
+      likeFetchPending[n] = true;
+      if(!likeCache[n]) likeCache[n] = {count:null, liked:false};
+    });
     var gen = likeGen;
     window.SocialBackend.getLikes(need).then(function(map){
       if(gen !== likeGen) return;
       need.forEach(function(n){
         if(!map[n]) return;
         likeServer[n] = map[n];
+        delete likeStale[n];
         /* Do not overwrite an optimistic tap still syncing. */
         if(!likePending[n]) likeCache[n] = map[n];
       });
       document.querySelectorAll('.likeBtn').forEach(paintLike);
-    }).catch(function(){});
+      saveSocialCache();
+    }).catch(function(){}).then(function(){
+      need.forEach(function(n){ delete likeFetchPending[n]; });
+    });
+  }
+  function refreshLikeButtons(){
+    var btns = document.querySelectorAll('.likeBtn');
+    btns.forEach(paintLike); /* cached counts show instantly */
+    if(!socialReady()) return;
+    var need = [];
+    btns.forEach(function(b){
+      var n = b.getAttribute('data-num');
+      if((!likeCache[n] || likeStale[n]) && need.indexOf(n) === -1) need.push(n);
+    });
+    if(!need.length) return;
+    /* Visible cards first; the rest refresh when the phone is idle. */
+    fetchLikes(need.slice(0, 10));
+    if(need.length > 10){
+      var rest = need.slice(10);
+      deferIdle(function(){ if(socialReady()) fetchLikes(rest); });
+    }
   }
   /* Background sync: Firestore transaction runs after the heart has
      already changed on screen. If the user taps again while syncing,
@@ -1505,7 +1578,9 @@
       var wantNow = !!(likeCache[num] && likeCache[num].liked);
       if(!!st.liked === wantNow){
         likeCache[num] = st;
+        delete likeStale[num];
         paintLikeNum(num);
+        saveSocialCache();
         if(likePending[num] === token) delete likePending[num];
       } else {
         /* User tapped again (or cache was stale): keep the instant
@@ -1525,6 +1600,7 @@
       if(likeServer[num]) likeCache[num] = likeServer[num];
       else delete likeCache[num];
       paintLikeNum(num);
+      saveSocialCache();
       toast('Could not like. Try again.');
     });
   }
@@ -1537,6 +1613,7 @@
       ? null : Math.max(0, prev.count + (liked ? 1 : -1));
     likeCache[num] = {count: count, liked: liked};
     paintLikeNum(num);
+    saveSocialCache();
     if(likePending[num]) return; /* sync loop will pick up new desired state */
     var token = {};
     likePending[num] = token;
@@ -1550,6 +1627,7 @@
      becomes visible again. */
   var commentCountCache = {}; /* num -> count */
   var commentCountPending = {};
+  loadSocialCache(); /* before first render(): counts paint instantly */
   function paintCommentCount(btn){
     var c = commentCountCache[btn.getAttribute('data-num')];
     btn.textContent = (c === undefined || c === null) ? '💬 Comments' : '💬 Comments ' + c;
@@ -1560,7 +1638,9 @@
   function setCommentCount(num, count){
     if(num === null || num === undefined || count === null || count === undefined || isNaN(count)) return;
     commentCountCache[num] = Math.max(0, Math.floor(count));
+    delete commentCountStale[num];
     paintAllCommentCounts();
+    saveSocialCache();
   }
   function fetchCommentCounts(nums){
     if(!socialReady() || !window.SocialBackend.getCommentCounts) return;
@@ -1573,23 +1653,34 @@
     need.forEach(function(n){ commentCountPending[n] = true; });
     window.SocialBackend.getCommentCounts(need).then(function(map){
       need.forEach(function(n){
-        if(map && map[n] !== undefined && map[n] !== null) commentCountCache[n] = map[n];
+        if(map && map[n] !== undefined && map[n] !== null){
+          commentCountCache[n] = map[n];
+          delete commentCountStale[n];
+        }
       });
       paintAllCommentCounts();
+      saveSocialCache();
     }).catch(function(){}).then(function(){
       need.forEach(function(n){ delete commentCountPending[n]; });
     });
   }
   function refreshCommentCounts(){
     var btns = document.querySelectorAll('.commentBtn');
-    btns.forEach(paintCommentCount);
+    btns.forEach(paintCommentCount); /* cached counts show instantly */
     if(!socialReady()) return;
     var need = [];
     btns.forEach(function(b){
       var n = b.getAttribute('data-num');
-      if(commentCountCache[n] === undefined && need.indexOf(n) === -1) need.push(n);
+      if((commentCountCache[n] === undefined || commentCountStale[n])
+         && need.indexOf(n) === -1) need.push(n);
     });
-    if(need.length) fetchCommentCounts(need);
+    if(!need.length) return;
+    /* Visible cards first; the rest refresh when the phone is idle. */
+    fetchCommentCounts(need.slice(0, 10));
+    if(need.length > 10){
+      var rest = need.slice(10);
+      deferIdle(function(){ if(socialReady()) fetchCommentCounts(rest); });
+    }
   }
   document.addEventListener('visibilitychange', function(){
     if(document.hidden || !socialReady()) return;
@@ -1674,11 +1765,24 @@
   });
   window.addEventListener('social-ready', function(){
     likeGen++;
-    likeCache = {};
     likeServer = {};
     likePending = {};
+    likeFetchPending = {};
+    /* Keep cached counts on screen (no blank wait). Liked hearts belong
+       to one account: if a different user signed in, clear hearts and
+       re-check from the server; counts stay. */
+    var u = currentAuthUser();
+    var uid = u ? u.uid : null;
+    if(uid && cachedUid && uid !== cachedUid){
+      Object.keys(likeCache).forEach(function(n){
+        if(likeCache[n]) likeCache[n] = {count: likeCache[n].count, liked: false};
+        likeStale[n] = true;
+      });
+    }
+    if(uid) cachedUid = uid;
     refreshLikeButtons();
     refreshCommentCounts();
+    saveSocialCache();
     if(commentReel) loadComments();
   });
 
