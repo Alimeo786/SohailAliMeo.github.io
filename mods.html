@@ -1452,16 +1452,23 @@
     }
   }
 
-  var likeCache = {}; /* num -> {count:number|null, liked:bool} */
+  var likeCache = {}; /* num -> {count:number|null, liked:bool} (what user sees) */
+  var likeServer = {}; /* num -> last state confirmed by Firestore */
+  var likePending = {}; /* num -> token while a background sync is running */
+  var likeGen = 0; /* bumped on auth change so stale results are ignored */
   function paintLike(btn){
     var st = likeCache[btn.getAttribute('data-num')];
-    if(st && st.count !== null && st.count !== undefined){
-      btn.textContent = '♥ ' + st.count;
+    if(st){
       btn.classList.toggle('liked', !!st.liked);
+      btn.textContent = (st.count !== null && st.count !== undefined)
+        ? '♥ ' + st.count : '♥ Like';
     } else {
       btn.textContent = '♥ Like';
       btn.classList.remove('liked');
     }
+  }
+  function paintLikeNum(num){
+    document.querySelectorAll('.likeBtn[data-num="'+num+'"]').forEach(paintLike);
   }
   function refreshLikeButtons(){
     var btns = document.querySelectorAll('.likeBtn');
@@ -1474,19 +1481,66 @@
     });
     if(!need.length) return;
     need.forEach(function(n){ likeCache[n] = {count:null, liked:false}; });
+    var gen = likeGen;
     window.SocialBackend.getLikes(need).then(function(map){
-      need.forEach(function(n){ if(map[n]) likeCache[n] = map[n]; });
+      if(gen !== likeGen) return;
+      need.forEach(function(n){
+        if(!map[n]) return;
+        likeServer[n] = map[n];
+        /* Do not overwrite an optimistic tap still syncing. */
+        if(!likePending[n]) likeCache[n] = map[n];
+      });
       document.querySelectorAll('.likeBtn').forEach(paintLike);
     }).catch(function(){});
   }
+  /* Background sync: Firestore transaction runs after the heart has
+     already changed on screen. If the user taps again while syncing,
+     the desired state flips instantly and this loop toggles once more
+     until server state matches what the user sees. One like per user
+     is still enforced by the transaction + likes/{reel}/users/{uid}. */
+  function syncLike(num, token, gen){
+    window.SocialBackend.toggleLike(num).then(function(st){
+      if(gen !== likeGen) return;
+      likeServer[num] = st;
+      var wantNow = !!(likeCache[num] && likeCache[num].liked);
+      if(!!st.liked === wantNow){
+        likeCache[num] = st;
+        paintLikeNum(num);
+        if(likePending[num] === token) delete likePending[num];
+      } else {
+        /* User tapped again (or cache was stale): keep the instant
+           on-screen state, corrected from the server count, sync again. */
+        var want = !!(likeCache[num] && likeCache[num].liked);
+        likeCache[num] = {
+          count: Math.max(0, st.count + (want ? 1 : -1)),
+          liked: want
+        };
+        paintLikeNum(num);
+        syncLike(num, token, gen);
+      }
+    }).catch(function(){
+      if(gen !== likeGen) return;
+      if(likePending[num] === token) delete likePending[num];
+      /* Roll back to the last server-confirmed state. */
+      if(likeServer[num]) likeCache[num] = likeServer[num];
+      else delete likeCache[num];
+      paintLikeNum(num);
+      toast('Could not like. Try again.');
+    });
+  }
   function toggleLike(num, btn){
     if(!socialReady()){ comingSoon(); return; }
-    btn.disabled = true;
-    window.SocialBackend.toggleLike(num).then(function(st){
-      likeCache[num] = st;
-      document.querySelectorAll('.likeBtn[data-num="'+num+'"]').forEach(paintLike);
-    }).catch(function(){ toast('Could not like. Try again.'); })
-      .then(function(){ btn.disabled = false; });
+    /* Optimistic UI: heart + count change instantly on tap. */
+    var prev = likeCache[num] || {count:null, liked:false};
+    var liked = !prev.liked;
+    var count = (prev.count === null || prev.count === undefined)
+      ? null : Math.max(0, prev.count + (liked ? 1 : -1));
+    likeCache[num] = {count: count, liked: liked};
+    paintLikeNum(num);
+    if(likePending[num]) return; /* sync loop will pick up new desired state */
+    var token = {};
+    likePending[num] = token;
+    syncLike(num, token, likeGen);
   }
 
   /* Real comment counts on cards, e.g. "💬 Comments 2".
@@ -1619,7 +1673,10 @@
     else if(b.classList.contains('commentBtn')) openComments(num, name);
   });
   window.addEventListener('social-ready', function(){
+    likeGen++;
     likeCache = {};
+    likeServer = {};
+    likePending = {};
     refreshLikeButtons();
     refreshCommentCounts();
     if(commentReel) loadComments();
