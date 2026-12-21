@@ -76,9 +76,9 @@
   .citem .ctime{margin-top:4px;color:#94a3c7;font-size:11px}
   .cempty{color:#94a3c7;text-align:center;padding:26px 10px;line-height:1.6}
   .cform{padding:12px 16px 18px;border-top:1px solid #232c49;display:flex;flex-direction:column;gap:8px}
-  .cform input,.cform textarea{background:#0f172a;border:1px solid #2b3555;border-radius:12px;color:#fff;padding:12px;font-size:15px;outline:none;width:100%}
+  .cform textarea{background:#0f172a;border:1px solid #2b3555;border-radius:12px;color:#fff;padding:12px;font-size:15px;outline:none;width:100%}
   .cform textarea{resize:none;min-height:58px}
-  .cform input:focus,.cform textarea:focus{border-color:#34d399}
+  .cform textarea:focus{border-color:#34d399}
   .cpost{background:#34d399;color:#06281c;font-weight:800;border:none;border-radius:12px;padding:13px;font-size:15px;cursor:pointer}
   .cpost:disabled{opacity:.55}
   .authbar{margin-top:14px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
@@ -110,7 +110,6 @@
   .lerr{display:none;background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.5);color:#fda4af;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5}
   .lerr.show{display:block}
   .lnote{color:#94a3c7;font-size:12px;line-height:1.6;text-align:center}
-  #cName[readonly]{opacity:.75}
 
   /* ---------- Menu drawer ---------- */
   .menuBtn{position:absolute;left:14px;top:14px;width:46px;height:46px;border-radius:14px;border:1px solid rgba(125,211,252,.45);background:rgba(15,23,42,.72);color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:5;box-shadow:0 4px 18px rgba(0,0,0,.35)}
@@ -253,7 +252,6 @@
     <div class="chead"><b id="cTitle">Comments</b><button class="cclose" onclick="closeComments()" aria-label="Close comments">✕</button></div>
     <div class="clist" id="cList"><div class="cempty">Loading comments…</div></div>
     <div class="cform">
-      <input id="cName" type="text" maxlength="30" placeholder="Your name">
       <textarea id="cText" maxlength="300" placeholder="Write a comment…"></textarea>
       <button class="cpost" id="cPost" onclick="postComment()">Post comment</button>
     </div>
@@ -1469,6 +1467,16 @@
     } catch(e){}
     return 'Guest';
   }
+  /* Comment author name: taken automatically from the current profile.
+     There is no editable name field in the comments box. */
+  function currentCommentName(){
+    var u = currentAuthUser();
+    if(u && !u.isAnonymous) return (authDisplayName(u) || 'User').slice(0, 30);
+    if(u) return (guestDisplayName(u) || 'Guest').slice(0, 30);
+    if(!authKnown && cachedProfile && cachedProfile.name)
+      return String(cachedProfile.name).slice(0, 30);
+    return 'Guest';
+  }
   /* ---------- Profile picture (users/{uid} in Firestore) ---------- */
   var profilePhoto = null;      /* saved photo data URL for profilePhotoUid */
   var profilePhotoUid = null;
@@ -1574,8 +1582,7 @@
     }
     var btn = document.getElementById('changePhotoBtn');
     var uid = u.uid;
-    var name = (!u.isAnonymous) ? authDisplayName(u)
-      : ((document.getElementById('cName').value || '').trim() || 'Guest');
+    var name = currentCommentName();
     btn.disabled = true; btn.textContent = 'Saving photo…';
     resizeProfileImage(file).then(function(dataUrl){
       return window.SocialBackend.saveProfilePhoto(dataUrl, name.slice(0, 30))
@@ -1616,25 +1623,7 @@
     document.getElementById('logoutBtn').style.display = loggedIn ? '' : 'none';
     paintAvatarEl(document.getElementById('userAvatar'), photo,
       loggedIn ? (name.charAt(0).toUpperCase() || '?') : '👤');
-    applyAuthToCommentName();
     paintMenu();
-  }
-  function applyAuthToCommentName(){
-    var input = document.getElementById('cName');
-    if(!input) return;
-    var u = currentAuthUser();
-    if(!u && !authKnown && cachedProfile){
-      var cname = (cachedProfile.name || '').slice(0,30);
-      if(cachedProfile.loggedIn){ input.value = cname; input.readOnly = true; }
-      else { input.readOnly = false; if(cname && cname !== 'Guest') input.value = cname; }
-    } else if(u && !u.isAnonymous){
-      input.value = authDisplayName(u).slice(0,30);
-      input.readOnly = true;
-    } else {
-      input.readOnly = false;
-      var gname = guestDisplayName(u);
-      if(gname && gname !== 'Guest') input.value = gname.slice(0,30);
-    }
   }
   function openLogin(){
     if(!socialReady()){ toast('Login is loading, try again in a moment'); return; }
@@ -2069,7 +2058,6 @@
   function openComments(num, name){
     commentReel = num;
     document.getElementById('cTitle').textContent = '💬 ' + name;
-    applyAuthToCommentName();
     document.getElementById('cModal').classList.add('open');
     loadComments();
   }
@@ -2110,9 +2098,8 @@
   }
   function postComment(){
     if(!socialReady()){ comingSoon(); return; }
-    var name = document.getElementById('cName').value.trim().slice(0,30);
+    var name = currentCommentName();
     var text = document.getElementById('cText').value.trim().slice(0,300);
-    if(!name){ toast('Write your name first'); return; }
     if(!text){ toast('Write a comment first'); return; }
     if(Date.now() - lastPostAt < 10000){ toast('Wait a few seconds, then post again'); return; }
     var btn = document.getElementById('cPost');
@@ -2121,8 +2108,6 @@
     window.SocialBackend.postComment(reel, name, text, effectivePhoto(currentAuthUser())).then(function(){
       lastPostAt = Date.now();
       fetchCommentCounts([reel]); /* card count updates after posting */
-      var u = currentAuthUser();
-      if(!u || u.isAnonymous){ try { localStorage.setItem('sr_name', name); } catch(e){} paintAuth(); }
       document.getElementById('cText').value = '';
       toast('Comment posted ✓');
     }).catch(function(){ toast('Could not post. Try again.'); })
