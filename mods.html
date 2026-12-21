@@ -74,6 +74,17 @@
   .citem .cname{font-weight:800;color:#7dd3fc;font-size:13px}
   .citem .ctext{margin-top:3px;font-size:15px;line-height:1.45;word-wrap:break-word}
   .citem .ctime{margin-top:4px;color:#94a3c7;font-size:11px}
+  .cdel{background:transparent;border:1px solid #7f1d1d;color:#fca5a5;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;cursor:pointer}
+  .cdel:disabled{opacity:.55}
+  .citem.reply{margin-left:34px;border-left:3px solid #38bdf8}
+  .citem .creplyto{color:#94a3c7;font-size:11px;margin-top:2px}
+  .cactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;align-items:center}
+  .cact{background:#1e293b;border:1px solid #2b3555;color:#cbd5e1;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;cursor:pointer}
+  .cact.liked{background:#ec4899;border-color:#ec4899;color:#fff}
+  .cact:disabled{opacity:.55}
+  .replyBar{display:none;align-items:center;justify-content:space-between;gap:10px;background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:8px 12px;font-size:13px;color:#bae6fd}
+  .replyBar.show{display:flex}
+  .replyBar button{background:transparent;border:none;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}
   .cempty{color:#94a3c7;text-align:center;padding:26px 10px;line-height:1.6}
   .cform{padding:12px 16px 18px;border-top:1px solid #232c49;display:flex;flex-direction:column;gap:8px}
   .cform textarea{background:#0f172a;border:1px solid #2b3555;border-radius:12px;color:#fff;padding:12px;font-size:15px;outline:none;width:100%}
@@ -263,6 +274,7 @@
     <div class="chead"><b id="cTitle">Comments</b><button class="cclose" onclick="closeComments()" aria-label="Close comments">✕</button></div>
     <div class="clist" id="cList"><div class="cempty">Loading comments…</div></div>
     <div class="cform">
+      <div class="replyBar" id="replyBar"><span id="replyBarText"></span><button type="button" onclick="cancelReply()" aria-label="Cancel reply">✕</button></div>
       <textarea id="cText" maxlength="300" placeholder="Write a comment…"></textarea>
       <button class="cpost" id="cPost" onclick="postComment()">Post comment</button>
     </div>
@@ -1551,6 +1563,7 @@
       profileName = (profile && profile.name) ? String(profile.name).slice(0, 30) : null;
       profileNameUid = uid;
       profileFetchedUid = uid;
+      if(typeof commentPhotoCache !== 'undefined') commentPhotoCache[uid] = profilePhoto;
       paintAuth();
     }).catch(function(){
       /* Photo is optional: keep Google/initial avatar, allow retry later. */
@@ -1617,6 +1630,7 @@
         profilePhoto = dataUrl; profilePhotoUid = uid; profileLoadedUid = uid;
         profileName = name.slice(0, 30); profileNameUid = uid;
         profileFetchedUid = uid;
+        if(typeof commentPhotoCache !== 'undefined') commentPhotoCache[uid] = dataUrl;
         paintAuth();
       }
       toast('Profile photo saved ✓');
@@ -1732,6 +1746,8 @@
   window.addEventListener('auth-changed', function(){
     if(currentAuthUser() || socialReady()) authKnown = true;
     paintAuth(); loadProfilePhoto();
+    /* Delete buttons / liked hearts depend on who is signed in. */
+    if(typeof commentReel !== 'undefined' && commentReel) loadComments();
   });
 
   /* ---------- Menu drawer ---------- */
@@ -2118,8 +2134,51 @@
   });
 
   var commentReel = null, commentUnsub = null, lastPostAt = 0;
+  /* Old comments were saved without a photo. For those, fetch the
+     author's current profile photo from users/{uid}, cached per uid
+     (null = author has no photo, do not fetch again this session). */
+  var commentPhotoCache = {};   /* uid -> photo data URL / https URL / null */
+  var commentPhotoPending = {}; /* uid -> true while fetching */
+  function paintCommentAvatars(uid, photo){
+    if(!photo) return;
+    document.querySelectorAll('#cList .cavatar[data-cuid]').forEach(function(av){
+      if(av.getAttribute('data-cuid') !== uid) return;
+      if(av.querySelector('img')) return;
+      var img = document.createElement('img');
+      img.src = photo; img.alt = '';
+      img.onerror = function(){ img.remove(); };
+      av.appendChild(img);
+    });
+  }
+  function hydrateCommentAvatars(items){
+    if(!window.SocialBackend || !window.SocialBackend.getUserProfileByUid) return;
+    var seen = {};
+    items.forEach(function(c){
+      if(!c || c.photo || !c.uid || seen[c.uid]) return;
+      seen[c.uid] = true;
+      var uid = c.uid;
+      if(Object.prototype.hasOwnProperty.call(commentPhotoCache, uid)){
+        paintCommentAvatars(uid, commentPhotoCache[uid]);
+        return;
+      }
+      if(commentPhotoPending[uid]) return;
+      commentPhotoPending[uid] = true;
+      window.SocialBackend.getUserProfileByUid(uid).then(function(profile){
+        var photo = profile ? safePhotoUrl(profile.photo) : null;
+        commentPhotoCache[uid] = photo;
+        paintCommentAvatars(uid, photo);
+      }).catch(function(){
+        /* Keep initial avatar; allow a retry next time comments open. */
+      }).then(function(){ delete commentPhotoPending[uid]; });
+    });
+  }
+  var replyingTo = null; /* {parentId, name} while writing a reply */
+  var commentItemsById = {}; /* id -> comment, for share/reply actions */
+  var commentLiked = {}; /* comment id -> true if I liked it */
+  var commentLikePending = {}; /* comment id -> true while syncing */
   function openComments(num, name){
     commentReel = num;
+    cancelReply();
     document.getElementById('cTitle').textContent = '💬 ' + name;
     document.getElementById('cModal').classList.add('open');
     loadComments();
@@ -2128,6 +2187,51 @@
     document.getElementById('cModal').classList.remove('open');
     if(commentUnsub){ commentUnsub(); commentUnsub = null; }
     commentReel = null;
+    cancelReply();
+  }
+  function startReply(parentId, name){
+    replyingTo = {parentId: parentId, name: name || 'Guest'};
+    document.getElementById('replyBarText').textContent = '↩ Replying to ' + replyingTo.name;
+    document.getElementById('replyBar').classList.add('show');
+    document.getElementById('cText').placeholder = 'Write a reply…';
+    document.getElementById('cPost').textContent = 'Post reply';
+    document.getElementById('cText').focus();
+  }
+  function cancelReply(){
+    replyingTo = null;
+    var bar = document.getElementById('replyBar');
+    if(bar) bar.classList.remove('show');
+    var t = document.getElementById('cText');
+    if(t) t.placeholder = 'Write a comment…';
+    var b = document.getElementById('cPost');
+    if(b) b.textContent = 'Post comment';
+  }
+  function renderComment(c, isReply, myUid){
+    var when = c.createdAt ? new Date(c.createdAt).toLocaleString() : '';
+    var initial = escHtml((c.name || 'G').charAt(0).toUpperCase() || 'G');
+    var photo = safePhotoUrl(c.photo)
+      || (c.uid && Object.prototype.hasOwnProperty.call(commentPhotoCache, c.uid)
+          ? commentPhotoCache[c.uid] : null);
+    var avatar = '<span class="cavatar"'
+      + (c.uid ? ' data-cuid="' + escHtml(c.uid) + '"' : '') + '>' + initial
+      + (photo ? '<img src="' + escHtml(photo) + '" alt="" onerror="this.remove()">' : '')
+      + '</span>';
+    var liked = !!commentLiked[c.id];
+    var likeCount = Math.max(0, Math.floor(c.likeCount || 0));
+    var actions = '<div class="cactions">'
+      + '<button class="cact clike' + (liked ? ' liked' : '') + '" data-clike="' + escHtml(c.id)
+      + '" aria-label="Like comment">♥ ' + likeCount + '</button>'
+      + '<button class="cact creply" data-creply="' + escHtml(c.id) + '">↩ Reply</button>'
+      + '<button class="cact cshare" data-cshare="' + escHtml(c.id) + '">↗ Share</button>'
+      + ((myUid && c.uid && c.uid === myUid)
+          ? '<button class="cdel" data-cdel="' + escHtml(c.id) + '">🗑 Delete</button>' : '')
+      + '</div>';
+    return '<div class="citem' + (isReply ? ' reply' : '') + '">' + avatar + '<div class="cbody">'
+      + '<div class="cname">' + escHtml(c.name) + '</div>'
+      + (c.replyTo ? '<div class="creplyto">↩ Reply to ' + escHtml(c.replyTo) + '</div>' : '')
+      + '<div class="ctext">' + escHtml(c.text) + '</div>'
+      + (when ? '<div class="ctime">' + escHtml(when) + '</div>' : '')
+      + actions + '</div></div>';
   }
   function loadComments(){
     var list = document.getElementById('cList');
@@ -2136,29 +2240,144 @@
       list.innerHTML = '<div class="cempty">Comments coming soon ❤️<br>Like &amp; comment for all users is being set up.</div>';
       return;
     }
+    var reel = commentReel;
     list.innerHTML = '<div class="cempty">Loading comments…</div>';
-    commentUnsub = window.SocialBackend.watchComments(commentReel, function(items){
-      /* List is capped at 50: exact count when fewer, else ask server. */
-      if(items.length < 50) setCommentCount(commentReel, items.length);
-      else fetchCommentCounts([commentReel]);
+    commentUnsub = window.SocialBackend.watchComments(reel, function(items){
+      if(commentReel !== reel) return;
+      /* List is capped at 50: exact count when fewer, else ask server.
+         Replies count too, same as before. */
+      if(items.length < 50) setCommentCount(reel, items.length);
+      else fetchCommentCounts([reel]);
+      commentItemsById = {};
+      items.forEach(function(c){ if(c.id) commentItemsById[c.id] = c; });
       if(!items.length){
         list.innerHTML = '<div class="cempty">No comments yet.<br>Be the first to comment ❤️</div>';
         return;
       }
-      list.innerHTML = items.map(function(c){
-        var when = c.createdAt ? new Date(c.createdAt).toLocaleString() : '';
-        var initial = escHtml((c.name || 'G').charAt(0).toUpperCase() || 'G');
-        var photo = safePhotoUrl(c.photo);
-        var avatar = '<span class="cavatar">' + initial
-          + (photo ? '<img src="' + escHtml(photo) + '" alt="" onerror="this.remove()">' : '')
-          + '</span>';
-        return '<div class="citem">' + avatar + '<div class="cbody">'
-          + '<div class="cname">'+escHtml(c.name)+'</div>'
-          + '<div class="ctext">'+escHtml(c.text)+'</div>'
-          + (when ? '<div class="ctime">'+escHtml(when)+'</div>' : '') + '</div></div>';
-      }).join('');
+      var me = currentAuthUser();
+      var myUid = me ? me.uid : null;
+      /* One-level replies: group replies under their parent comment.
+         Orphan replies (parent deleted / outside the 50) stay visible
+         as normal comments so nothing disappears. */
+      var byId = {};
+      items.forEach(function(c){ byId[c.id] = c; });
+      var repliesByParent = {}, topLevel = [];
+      items.forEach(function(c){
+        if(c.parentId && byId[c.parentId]){
+          (repliesByParent[c.parentId] = repliesByParent[c.parentId] || []).push(c);
+        } else {
+          topLevel.push(c);
+        }
+      });
+      var html = '';
+      topLevel.forEach(function(c){
+        html += renderComment(c, false, myUid);
+        var reps = (repliesByParent[c.id] || []).slice().sort(function(a, b){
+          return (a.createdAt || 0) - (b.createdAt || 0); /* oldest reply first */
+        });
+        reps.forEach(function(r){ html += renderComment(r, true, myUid); });
+      });
+      list.innerHTML = html;
+      hydrateCommentAvatars(items);
+      /* Which comments have I liked? Paint hearts when answer arrives. */
+      if(window.SocialBackend.getCommentLikeState){
+        var ids = items.map(function(c){ return c.id; }).filter(Boolean);
+        window.SocialBackend.getCommentLikeState(reel, ids).then(function(map){
+          if(commentReel !== reel) return;
+          var changed = false;
+          ids.forEach(function(id){
+            var v = !!map[id];
+            if(!!commentLiked[id] !== v && !commentLikePending[id]){
+              commentLiked[id] = v; changed = true;
+            }
+          });
+          if(changed){
+            document.querySelectorAll('#cList .clike').forEach(function(b){
+              b.classList.toggle('liked', !!commentLiked[b.getAttribute('data-clike')]);
+            });
+          }
+        }).catch(function(){});
+      }
     }, function(){ list.innerHTML = '<div class="cempty">Could not load comments. Try again.</div>'; });
   }
+  function toggleCommentLike(id, btn){
+    if(!socialReady() || !window.SocialBackend.toggleCommentLike){ comingSoon(); return; }
+    if(commentLikePending[id]) return;
+    var reel = commentReel;
+    var c = commentItemsById[id];
+    var wasLiked = !!commentLiked[id];
+    var oldCount = c ? Math.max(0, Math.floor(c.likeCount || 0)) : 0;
+    var newCount = Math.max(0, oldCount + (wasLiked ? -1 : 1));
+    /* Instant optimistic heart + count, sync in background. */
+    commentLiked[id] = !wasLiked;
+    if(c) c.likeCount = newCount;
+    btn.classList.toggle('liked', !wasLiked);
+    btn.textContent = '♥ ' + newCount;
+    commentLikePending[id] = true;
+    window.SocialBackend.toggleCommentLike(reel, id).then(function(res){
+      if(res && typeof res.count === 'number'){
+        if(c) c.likeCount = res.count;
+        commentLiked[id] = !!res.liked;
+        if(commentReel === reel){
+          document.querySelectorAll('#cList .clike').forEach(function(b){
+            if(b.getAttribute('data-clike') === id){
+              b.classList.toggle('liked', !!res.liked);
+              b.textContent = '♥ ' + res.count;
+            }
+          });
+        }
+      }
+    }).catch(function(){
+      /* Roll back the optimistic change. */
+      commentLiked[id] = wasLiked;
+      if(c) c.likeCount = oldCount;
+      if(commentReel === reel){
+        document.querySelectorAll('#cList .clike').forEach(function(b){
+          if(b.getAttribute('data-clike') === id){
+            b.classList.toggle('liked', wasLiked);
+            b.textContent = '♥ ' + oldCount;
+          }
+        });
+      }
+      toast('Could not like. Try again.');
+    }).then(function(){ delete commentLikePending[id]; });
+  }
+  function deleteOwnComment(id, btn){
+    if(!socialReady() || !window.SocialBackend.deleteComment){ comingSoon(); return; }
+    if(!confirm('Delete this comment?')) return;
+    var reel = commentReel;
+    btn.disabled = true;
+    btn.textContent = 'Deleting…';
+    window.SocialBackend.deleteComment(reel, id).then(function(){
+      delete commentLiked[id];
+      fetchCommentCounts([reel]); /* card count updates after deleting */
+      toast('Comment deleted ✓');
+      /* The live list removes it by itself. */
+    }).catch(function(){
+      btn.disabled = false;
+      btn.textContent = '🗑 Delete';
+      toast('Could not delete. Try again.');
+    });
+  }
+  document.getElementById('cList').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('.clike,.creply,.cshare,.cdel') : null;
+    if(!b) return;
+    if(b.classList.contains('clike')){
+      toggleCommentLike(b.getAttribute('data-clike'), b);
+    } else if(b.classList.contains('cdel')){
+      deleteOwnComment(b.getAttribute('data-cdel'), b);
+    } else if(b.classList.contains('creply')){
+      var c = commentItemsById[b.getAttribute('data-creply')];
+      if(c) startReply(c.parentId || c.id, c.name); /* replies stay one level */
+    } else if(b.classList.contains('cshare')){
+      var sc = commentItemsById[b.getAttribute('data-cshare')];
+      if(sc){
+        doShare('Sohail Reels comment',
+          '"' + sc.text + '" — ' + sc.name + ' on Sohail Reels',
+          'https://sohailalimeo.dpdns.org/mods.html#reel-' + commentReel);
+      }
+    }
+  });
   function postComment(){
     if(!socialReady()){ comingSoon(); return; }
     var name = currentCommentName();
@@ -2167,12 +2386,16 @@
     if(Date.now() - lastPostAt < 10000){ toast('Wait a few seconds, then post again'); return; }
     var btn = document.getElementById('cPost');
     var reel = commentReel;
+    var parentId = replyingTo ? replyingTo.parentId : null;
+    var replyTo = replyingTo ? replyingTo.name : null;
     btn.disabled = true;
-    window.SocialBackend.postComment(reel, name, text, effectivePhoto(currentAuthUser())).then(function(){
+    window.SocialBackend.postComment(reel, name, text, effectivePhoto(currentAuthUser()),
+      parentId, replyTo).then(function(){
       lastPostAt = Date.now();
       fetchCommentCounts([reel]); /* card count updates after posting */
       document.getElementById('cText').value = '';
-      toast('Comment posted ✓');
+      cancelReply();
+      toast(parentId ? 'Reply posted ✓' : 'Comment posted ✓');
     }).catch(function(){ toast('Could not post. Try again.'); })
       .then(function(){ btn.disabled = false; });
   }
@@ -2241,7 +2464,8 @@
      Data model:
        likes/{reelNumber}                      -> {count}
        likes/{reelNumber}/users/{uid}          -> {createdAt}  (one like per user)
-       comments/{reelNumber}/items/{autoId}    -> {name, text, uid, photo, createdAt}
+       comments/{reelNumber}/items/{autoId}    -> {name, text, uid, photo, parentId, replyTo, likeCount, createdAt}
+       comments/{reelNumber}/items/{id}/likes/{uid} -> {createdAt} (one comment like per user)
        users/{uid}                             -> {photo, name, updatedAt}
      Loads only when FIREBASE_CONFIG has real values. */
   const cfg = window.FIREBASE_CONFIG || {};
@@ -2260,7 +2484,7 @@
       let uid = null;
       let currentUser = null;
       let anonSigningIn = false;
-      const { doc, collection, getDoc, setDoc, addDoc, query, orderBy, limit, onSnapshot,
+      const { doc, collection, getDoc, setDoc, addDoc, deleteDoc, query, orderBy, limit, onSnapshot,
               runTransaction, serverTimestamp, increment, getCountFromServer } = fsMod;
 
       function publishAuth(user) {
@@ -2282,6 +2506,15 @@
         async getUserProfile() {
           if (!uid) return null;
           const snap = await getDoc(doc(db, 'users', uid));
+          if (!snap.exists()) return null;
+          const x = snap.data();
+          return { photo: x.photo || null, name: x.name || null };
+        },
+        async getUserProfileByUid(otherUid) {
+          /* For old comments saved without a photo: read that author's
+             current profile photo from users/{uid}. */
+          if (!uid || !otherUid) return null;
+          const snap = await getDoc(doc(db, 'users', String(otherUid)));
           if (!snap.exists()) return null;
           const x = snap.data();
           return { photo: x.photo || null, name: x.name || null };
@@ -2345,6 +2578,11 @@
             onItems(snap.docs.map((d) => {
               const x = d.data();
               return {
+                id: d.id,
+                uid: x.uid || null,
+                parentId: x.parentId || null,
+                replyTo: x.replyTo || null,
+                likeCount: (typeof x.likeCount === 'number') ? x.likeCount : 0,
                 name: x.name || 'Guest',
                 text: x.text || '',
                 photo: (typeof x.photo === 'string' && x.photo.length <= 160000 &&
@@ -2355,7 +2593,7 @@
             }));
           }, onError);
         },
-        async postComment(num, name, text, photo) {
+        async postComment(num, name, text, photo, parentId, replyTo) {
           const safePhoto = (typeof photo === 'string' && photo.length <= 160000 &&
             (/^data:image\/(jpeg|png|webp);base64,/.test(photo) ||
              /^https:\/\//.test(photo))) ? photo : null;
@@ -2364,8 +2602,48 @@
             text: String(text).slice(0, 300),
             uid: uid,
             photo: safePhoto,
+            parentId: parentId ? String(parentId) : null,
+            replyTo: replyTo ? String(replyTo).slice(0, 30) : null,
+            likeCount: 0,
             createdAt: serverTimestamp()
           });
+        },
+        async getCommentLikeState(num, ids) {
+          /* Which of these comments has the current user liked?
+             One small doc per like: comments/{reel}/items/{id}/likes/{uid} */
+          const out = {};
+          if (!uid) return out;
+          await Promise.all(ids.map(async (id) => {
+            const snap = await getDoc(
+              doc(db, 'comments', String(num), 'items', String(id), 'likes', uid));
+            out[id] = snap.exists();
+          }));
+          return out;
+        },
+        async toggleCommentLike(num, id) {
+          /* One like per user: like doc + likeCount on the comment,
+             changed together in one transaction. */
+          if (!uid) throw new Error('not signed in');
+          const itemRef = doc(db, 'comments', String(num), 'items', String(id));
+          const mineRef = doc(db, 'comments', String(num), 'items', String(id), 'likes', uid);
+          return runTransaction(db, async (tx) => {
+            const [item, mine] = await Promise.all([tx.get(itemRef), tx.get(mineRef)]);
+            const count = item.exists() ? (item.data().likeCount || 0) : 0;
+            if (mine.exists()) {
+              tx.delete(mineRef);
+              tx.update(itemRef, { likeCount: Math.max(0, count - 1) });
+              return { count: Math.max(0, count - 1), liked: false };
+            }
+            tx.set(mineRef, { createdAt: serverTimestamp() });
+            tx.update(itemRef, { likeCount: count + 1 });
+            return { count: count + 1, liked: true };
+          });
+        },
+        async deleteComment(num, id) {
+          /* Firestore rules only allow deleting your own comment
+             (resource.data.uid == request.auth.uid). */
+          if (!uid) throw new Error('not signed in');
+          await deleteDoc(doc(db, 'comments', String(num), 'items', String(id)));
         },
         /* Optional login. Guest (anonymous) account is linked to the
            Google/email credential where possible so likes carry over. */
