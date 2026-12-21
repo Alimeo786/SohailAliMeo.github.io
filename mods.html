@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sohail MODS</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  body{background:#0b0e17;color:#eef2ff;min-height:100vh}
+  header{background:linear-gradient(135deg,#111827,#1e1b4b 55%,#065f46);padding:28px 18px 22px;text-align:center;border-bottom:1px solid #26304d}
+  header h1{font-size:34px;letter-spacing:2px;font-weight:900}
+  header h1 span{color:#34d399}
+  header p{color:#a5b4fc;margin-top:6px;font-size:14px}
+  .wrap{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+  .search{width:100%;padding:14px 16px;border-radius:14px;border:1px solid #2b3555;background:#131a2e;color:#fff;font-size:16px;outline:none}
+  .search:focus{border-color:#34d399}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+  .chip{padding:9px 16px;border-radius:999px;border:1px solid #2b3555;background:#131a2e;color:#c7d2fe;font-size:14px;cursor:pointer}
+  .chip.active{background:#34d399;color:#06281c;border-color:#34d399;font-weight:700}
+  .card{background:#131a2e;border:1px solid #232c49;border-radius:18px;padding:16px;margin-bottom:14px;display:flex;gap:14px;align-items:center}
+  .icon{width:58px;height:58px;flex:0 0 58px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:28px;background:linear-gradient(135deg,#312e81,#065f46)}
+  .info{flex:1;min-width:0}
+  .info h3{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .meta{color:#94a3c7;font-size:13px;margin-top:4px}
+  .tag{display:inline-block;background:#1e293b;color:#7dd3fc;border-radius:6px;padding:2px 8px;font-size:11px;margin-top:6px}
+  .dl{background:#34d399;color:#06281c;font-weight:800;border:none;border-radius:12px;padding:12px 16px;font-size:14px;text-decoration:none;white-space:nowrap}
+  .dl:active{transform:scale(.97)}
+  .note{background:#111827;border:1px dashed #334155;border-radius:14px;padding:14px;color:#a5b4fc;font-size:13px;line-height:1.6;margin-top:20px}
+  .empty{display:none;text-align:center;color:#94a3c7;padding:30px 0}
+  footer{text-align:center;color:#64748b;font-size:12px;padding:10px 0 26px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sohail <span>MODS</span></h1>
+  <p>Games · Apps · Tools — updated online, no new APK needed</p>
+</header>
+<div class="wrap">
+  <input class="search" id="search" type="search" placeholder="Search mods...">
+  <div class="chips" id="chips">
+    <button class="chip active" data-cat="All">All</button>
+    <button class="chip" data-cat="Games">Games</button>
+    <button class="chip" data-cat="Apps">Apps</button>
+    <button class="chip" data-cat="Tools">Tools</button>
+  </div>
+  <div id="list"></div>
+  <div class="empty" id="empty">No mods found.</div>
+  <div class="note">
+    <b>Note:</b> These are sample cards. Real download links can be added here anytime —
+    edit this page online and the app updates automatically, users do not download a new APK.
+    Only add mods/files you have the right to share.
+  </div>
+</div>
+<footer>Sohail MODS</footer>
+<script>
+  var mods = [
+    {name:"Sample Game Mod", cat:"Games", version:"v1.0", size:"45 MB", icon:"🎮"},
+    {name:"Sample Racing Mod", cat:"Games", version:"v2.1", size:"120 MB", icon:"🏎️"},
+    {name:"Sample App Mod", cat:"Apps", version:"v3.0", size:"18 MB", icon:"📱"},
+    {name:"Sample Photo Editor", cat:"Apps", version:"v1.5", size:"32 MB", icon:"🖼️"},
+    {name:"Sample File Tool", cat:"Tools", version:"v1.2", size:"6 MB", icon:"🛠️"},
+    {name:"Sample Cleaner Tool", cat:"Tools", version:"v4.0", size:"11 MB", icon:"🧹"}
+  ];
+  var currentCat = "All";
+  function render(){
+    var q = document.getElementById('search').value.toLowerCase();
+    var html = "", shown = 0;
+    mods.forEach(function(m){
+      if(currentCat !== "All" && m.cat !== currentCat) return;
+      if(q && m.name.toLowerCase().indexOf(q) === -1) return;
+      shown++;
+      html += '<div class="card"><div class="icon">'+m.icon+'</div>'
+        + '<div class="info"><h3>'+m.name+'</h3>'
+        + '<div class="meta">Version '+m.version+' · '+m.size+'</div>'
+        + '<span class="tag">'+m.cat+'</span></div>'
+        + '<a class="dl" href="#" onclick="return sampleMsg()">Download</a></div>';
+    });
+    document.getElementById('list').innerHTML = html;
+    document.getElementById('empty').style.display = shown ? 'none' : 'block';
+  }
+  function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
+  document.getElementById('search').addEventListener('input', render);
+  document.getElementById('chips').addEventListener('click', function(e){
+    if(e.target.classList.contains('chip')){
+      var chips = document.querySelectorAll('.chip');
+      chips.forEach(function(c){ c.classList.remove('active'); });
+      e.target.classList.add('active');
+      currentCat = e.target.getAttribute('data-cat');
+      render();
+    }
+  });
+  render();
+</script>
+</body>
+</html>
