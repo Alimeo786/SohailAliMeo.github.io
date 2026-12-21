@@ -27,6 +27,14 @@
   .dl:active{transform:scale(.97)}
   .note{background:#111827;border:1px dashed #334155;border-radius:14px;padding:14px;color:#a5b4fc;font-size:13px;line-height:1.6;margin-top:20px}
   .empty{display:none;text-align:center;color:#94a3c7;padding:30px 0}
+  .thumb{width:58px;height:78px;flex:0 0 58px;border-radius:12px;object-fit:cover;background:#1e293b}
+  .actions{display:flex;flex-direction:column;gap:8px}
+  .watch{background:#38bdf8;color:#082f49;font-weight:800;border:none;border-radius:12px;padding:11px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
+  .player{display:none;position:fixed;inset:0;background:rgba(2,6,17,.94);z-index:50;padding:18px;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+  .player.open{display:flex}
+  .player iframe{width:min(92vw,420px);height:min(78vh,720px);border:0;border-radius:16px;background:#000}
+  .player .ptitle{font-weight:800;font-size:17px}
+  .player .close{background:#ec4899;color:#fff;font-weight:800;border:none;border-radius:999px;padding:11px 22px;font-size:15px;cursor:pointer}
   footer{text-align:center;padding:28px 16px 40px}
   footer img{width:150px;height:150px;border-radius:28px;box-shadow:0 0 32px rgba(56,189,248,.55),0 0 60px rgba(168,85,247,.35);border:2px solid rgba(125,211,252,.6)}
   footer .brand{margin-top:14px;font-size:34px;font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#38bdf8,#a855f7,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
@@ -50,16 +58,29 @@
   <div id="list"></div>
   <div class="empty" id="empty">Nothing found.</div>
   <div class="note">
-    <b>Note:</b> These are sample cards. Real download links can be added here anytime —
+    <b>Note:</b> Reels are real — tap Watch to play, Download to save. Apps, Tools and Games cards are samples for now. New content can be added here anytime —
     edit this page online and the app updates automatically, users do not download a new APK.
     Only add mods/files you have the right to share.
   </div>
 </div>
+<div class="player" id="player">
+  <div class="ptitle" id="ptitle">Reel</div>
+  <iframe id="pframe" allow="autoplay; fullscreen" allowfullscreen></iframe>
+  <button class="close" onclick="closePlayer()">Close</button>
+</div>
 <footer><img src="logo.jpg" alt="Sohail Reels logo"><div class="brand">Sohail Reels</div><div class="tag">AI Reels · Apps · Tools · Games</div></footer>
 <script>
   var mods = [
-    {name:"Sample AI Reel", cat:"Reels", version:"AI", size:"Short video", icon:"🎬"},
-    {name:"Sample Farm Reel", cat:"Reels", version:"AI", size:"Short video", icon:"🌾"},
+    {name:"AI Story Reel 1", cat:"Reels", size:"19 MB", drive:"1-ZY_zHst37stdYRM0hxhda_4sD5XHQzU"},
+    {name:"AI Story Reel 2", cat:"Reels", size:"16.1 MB", drive:"1jeMzul6G-JLrqd5OflY2KoyZjA3FREFY"},
+    {name:"AI Story Reel 3", cat:"Reels", size:"21.2 MB", drive:"1BBOLBu6DtGDITs4CBbiVhQRX3Iph_zIN"},
+    {name:"AI Story Reel 4", cat:"Reels", size:"15 MB", drive:"1ruIxJ-uovQO8oe3aQxL6cU4ObJrYPGi4"},
+    {name:"AI Story Reel 5", cat:"Reels", size:"16.2 MB", drive:"1YFMWHv8YE1lFQ8ETmwpvH4dARvlY19rj"},
+    {name:"AI Story Reel 6", cat:"Reels", size:"14 MB", drive:"1Oc3k-7kK8z0jIlOf2HQsmtfV3gCQ8NEF"},
+    {name:"AI Story Reel 7", cat:"Reels", size:"19.3 MB", drive:"1n9TGx99vEy5U96YPNfqbBIXVPMHagw7r"},
+    {name:"AI Story Reel 8", cat:"Reels", size:"13.6 MB", drive:"1_5ew-4gbWbbH-_LVbtoQLw1jUeKGicJX"},
+    {name:"AI Story Reel 9", cat:"Reels", size:"17.1 MB", drive:"1YRCohnn1tv5Tuk7ThouyGcLDL5vzsmRg"},
+    {name:"AI Story Reel 10", cat:"Reels", size:"15.1 MB", drive:"1-MJc1Y1_Lu9rdUByoIJlXkEzJbxk4rhh"},
     {name:"Sample Game Mod", cat:"Games", version:"v1.0", size:"45 MB", icon:"🎮"},
     {name:"Sample Racing Mod", cat:"Games", version:"v2.1", size:"120 MB", icon:"🏎️"},
     {name:"Sample App Mod", cat:"Apps", version:"v3.0", size:"18 MB", icon:"📱"},
@@ -75,16 +96,34 @@
       if(currentCat !== "All" && m.cat !== currentCat) return;
       if(q && m.name.toLowerCase().indexOf(q) === -1) return;
       shown++;
-      html += '<div class="card"><div class="icon">'+m.icon+'</div>'
-        + '<div class="info"><h3>'+m.name+'</h3>'
-        + '<div class="meta">Version '+m.version+' · '+m.size+'</div>'
-        + '<span class="tag">'+m.cat+'</span></div>'
-        + '<a class="dl" href="#" onclick="return sampleMsg()">Download</a></div>';
+      if(m.drive){
+        html += '<div class="card"><img class="thumb" loading="lazy" src="https://drive.google.com/thumbnail?id='+m.drive+'&sz=w300" alt="">'
+          + '<div class="info"><h3>'+m.name+'</h3>'
+          + '<div class="meta">AI Story Reel · '+m.size+'</div>'
+          + '<span class="tag">'+m.cat+'</span></div>'
+          + '<div class="actions"><button class="watch" onclick="openPlayer(\''+m.drive+'\',\''+m.name+'\')">▶ Watch</button>'
+          + '<a class="dl" href="https://drive.google.com/uc?export=download&id='+m.drive+'">Download</a></div></div>';
+      } else {
+        html += '<div class="card"><div class="icon">'+m.icon+'</div>'
+          + '<div class="info"><h3>'+m.name+'</h3>'
+          + '<div class="meta">Version '+m.version+' · '+m.size+'</div>'
+          + '<span class="tag">'+m.cat+'</span></div>'
+          + '<a class="dl" href="#" onclick="return sampleMsg()">Download</a></div>';
+      }
     });
     document.getElementById('list').innerHTML = html;
     document.getElementById('empty').style.display = shown ? 'none' : 'block';
   }
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
+  function openPlayer(id,name){
+    document.getElementById('ptitle').textContent = name;
+    document.getElementById('pframe').src = 'https://drive.google.com/file/d/'+id+'/preview';
+    document.getElementById('player').classList.add('open');
+  }
+  function closePlayer(){
+    document.getElementById('pframe').src = '';
+    document.getElementById('player').classList.remove('open');
+  }
   document.getElementById('search').addEventListener('input', render);
   document.getElementById('chips').addEventListener('click', function(e){
     if(e.target.classList.contains('chip')){
