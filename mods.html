@@ -30,11 +30,20 @@
   .thumb{width:58px;height:78px;flex:0 0 58px;border-radius:12px;object-fit:cover;background:#1e293b}
   .actions{display:flex;flex-direction:column;gap:8px}
   .watch{background:#38bdf8;color:#082f49;font-weight:800;border:none;border-radius:12px;padding:11px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
-  .player{display:none;position:fixed;inset:0;background:rgba(2,6,17,.94);z-index:50;padding:18px;align-items:center;justify-content:center;flex-direction:column;gap:12px}
-  .player.open{display:flex}
-  .player iframe{width:min(92vw,420px);height:min(78vh,720px);border:0;border-radius:16px;background:#000}
-  .player .ptitle{font-weight:800;font-size:17px}
-  .player .close{background:#ec4899;color:#fff;font-weight:800;border:none;border-radius:999px;padding:11px 22px;font-size:15px;cursor:pointer}
+  .feed{display:none;position:fixed;inset:0;background:#000;z-index:50}
+  .feed.open{display:block}
+  .feedScroll{height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+  .feedScroll::-webkit-scrollbar{display:none}
+  .slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;position:relative;background:#000}
+  .slide video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+  .slide .info2{position:absolute;left:16px;bottom:28px;right:92px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .slide .info2 b{font-size:18px}
+  .slide .info2 div{font-size:13px;color:#e2e8f0;margin-top:4px}
+  .slide .dl2{position:absolute;right:16px;bottom:28px;background:#34d399;color:#06281c;font-weight:800;border-radius:999px;padding:13px 16px;text-decoration:none;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  .slide .playIcon{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:74px;color:rgba(255,255,255,.92);text-shadow:0 2px 18px rgba(0,0,0,.7);pointer-events:none}
+  .slide.paused .playIcon{display:flex}
+  .feed .close{position:absolute;top:14px;right:14px;z-index:5;background:rgba(15,23,42,.72);color:#fff;font-weight:800;border:1px solid rgba(255,255,255,.35);border-radius:999px;width:44px;height:44px;font-size:20px;cursor:pointer}
+  .feed .brand2{position:absolute;top:20px;left:16px;z-index:5;font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#38bdf8,#a855f7,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
   footer{text-align:center;padding:28px 16px 40px}
   footer img{width:150px;height:150px;border-radius:28px;box-shadow:0 0 32px rgba(56,189,248,.55),0 0 60px rgba(168,85,247,.35);border:2px solid rgba(125,211,252,.6)}
   footer .brand{margin-top:14px;font-size:34px;font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#38bdf8,#a855f7,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
@@ -63,10 +72,10 @@
     Only add mods/files you have the right to share.
   </div>
 </div>
-<div class="player" id="player">
-  <div class="ptitle" id="ptitle">Reel</div>
-  <iframe id="pframe" allow="autoplay; fullscreen" allowfullscreen></iframe>
-  <button class="close" onclick="closePlayer()">Close</button>
+<div class="feed" id="feed">
+  <div class="brand2">Sohail Reels</div>
+  <button class="close" onclick="closeFeed()" aria-label="Close">✕</button>
+  <div class="feedScroll" id="feedScroll"></div>
 </div>
 <footer><img src="logo.jpg" alt="Sohail Reels logo"><div class="brand">Sohail Reels</div><div class="tag">AI Reels · Apps · Tools · Games</div></footer>
 <script>
@@ -115,14 +124,60 @@
     document.getElementById('empty').style.display = shown ? 'none' : 'block';
   }
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
-  function openPlayer(id,name){
-    document.getElementById('ptitle').textContent = name;
-    document.getElementById('pframe').src = 'https://drive.google.com/file/d/'+id+'/preview';
-    document.getElementById('player').classList.add('open');
+  var feedBuilt = false, feedObserver = null;
+  function reelList(){ return mods.filter(function(m){ return m.drive; }); }
+  function buildFeed(){
+    if(feedBuilt) return;
+    var html = "";
+    reelList().forEach(function(m,i){
+      html += '<div class="slide paused" data-i="'+i+'">'
+        + '<video playsinline loop preload="none" poster="https://drive.google.com/thumbnail?id='+m.drive+'&sz=w600" data-src="https://drive.google.com/uc?export=download&id='+m.drive+'"></video>'
+        + '<div class="playIcon">▶</div>'
+        + '<div class="info2"><b>'+m.name+'</b><div>AI Story Reel · '+m.size+' · Scroll for next</div></div>'
+        + '<a class="dl2" href="https://drive.google.com/uc?export=download&id='+m.drive+'">⬇ Download</a></div>';
+    });
+    document.getElementById('feedScroll').innerHTML = html;
+    document.querySelectorAll('.slide video').forEach(function(v){
+      v.addEventListener('click', function(){
+        if(v.paused){ v.play(); } else { v.pause(); }
+      });
+      v.addEventListener('play', function(){ v.parentElement.classList.remove('paused'); });
+      v.addEventListener('pause', function(){ v.parentElement.classList.add('paused'); });
+    });
+    feedObserver = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        var v = en.target.querySelector('video');
+        if(en.intersectionRatio >= 0.6){
+          if(!v.src){ v.src = v.getAttribute('data-src'); }
+          var pr = v.play(); if(pr && pr.catch){ pr.catch(function(){}); }
+        } else {
+          v.pause();
+        }
+      });
+    }, {root: document.getElementById('feedScroll'), threshold: [0.6]});
+    document.querySelectorAll('.slide').forEach(function(sl){ feedObserver.observe(sl); });
+    feedBuilt = true;
   }
-  function closePlayer(){
-    document.getElementById('pframe').src = '';
-    document.getElementById('player').classList.remove('open');
+  function openPlayer(id,name){
+    buildFeed();
+    var list = reelList(), idx = 0;
+    list.forEach(function(m,i){ if(m.drive === id) idx = i; });
+    var feed = document.getElementById('feed');
+    feed.classList.add('open');
+    var sc = document.getElementById('feedScroll');
+    requestAnimationFrame(function(){
+      sc.scrollTop = idx * sc.clientHeight;
+      var slide = sc.children[idx];
+      if(slide){
+        var v = slide.querySelector('video');
+        if(!v.src){ v.src = v.getAttribute('data-src'); }
+        var pr = v.play(); if(pr && pr.catch){ pr.catch(function(){}); }
+      }
+    });
+  }
+  function closeFeed(){
+    document.querySelectorAll('.slide video').forEach(function(v){ v.pause(); });
+    document.getElementById('feed').classList.remove('open');
   }
   document.getElementById('search').addEventListener('input', render);
   document.getElementById('chips').addEventListener('click', function(e){
