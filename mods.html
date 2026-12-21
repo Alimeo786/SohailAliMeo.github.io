@@ -150,6 +150,12 @@
     feedBuilt = true;
   }
   function openPlayer(id,name){
+    var list0 = reelList(), idx0 = 0;
+    list0.forEach(function(m,i){ if(m.drive === id) idx0 = i; });
+    if(window.Android && Android.openReels){
+      Android.openReels(JSON.stringify(list0), idx0);
+      return;
+    }
     buildFeed();
     var list = reelList(), idx = 0;
     list.forEach(function(m,i){ if(m.drive === id) idx = i; });
