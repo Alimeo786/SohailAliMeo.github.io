@@ -292,6 +292,7 @@
         <input id="authPassword" type="password" autocomplete="current-password" placeholder="Password">
         <button class="cpost" id="emailLoginBtn" style="width:100%" onclick="doEmailLogin(false)">Login</button>
         <button class="googleBtn" id="emailCreateBtn" onclick="doEmailLogin(true)">Create new account</button>
+        <button class="googleBtn" id="forgotBtn" onclick="doForgot()">Forgot password?</button>
         <div id="otpCodeRow" style="display:none">
           <div class="lnote">Code sent to your email. Check Spam also. Write code to create account.</div>
           <input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code from email">
@@ -1776,6 +1777,14 @@
     }).catch(function(err){ loginError(friendlyAuthError(err)); })
       .then(function(){ setLoginBusy(false); });
   }
+  function doForgot(){
+    if(!socialReady()){ loginError('Login is loading, try again in a moment.'); return; }
+    var email = document.getElementById('otpEmail').value.trim();
+    if(!email || email.indexOf('@') < 1){ loginError('Write your email first.'); return; }
+    setLoginBusy(true);
+    window.SocialBackend.resetPassword(email).then(function(){ toast('Reset link sent \u2713 Check email and Spam'); })
+    .catch(function(err){ loginError(friendlyAuthError(err)); }).then(function(){ setLoginBusy(false); });
+  }
   function doSendOtp(){
     if(!window.OTP_WORKER_URL){ loginError('OTP login is not ready yet.'); return; }
     var email = document.getElementById('otpEmail').value.trim();
@@ -2787,6 +2796,7 @@
              It must never create/link a new account. */
           await authMod.signInWithEmailAndPassword(auth, email, password);
         },
+        async resetPassword(email) { await authMod.sendPasswordResetEmail(auth, email); },
         async loginOtp(token, email) {
           /* Custom-token sign-in replaces the guest account (guest likes
              do not carry over). Same email always maps to same uid. */
