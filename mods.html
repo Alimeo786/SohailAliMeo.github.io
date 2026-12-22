@@ -39,7 +39,7 @@
   .feedScroll{height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
   .feedScroll::-webkit-scrollbar{display:none}
   .slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;position:relative;background:#000}
-  .slide iframe{width:100%;height:100%;border:0;background:#000;display:block}
+  .slide video{width:100%;height:100%;object-fit:cover;background:#000}.slide iframe{width:100%;height:100%;border:0;background:#000;display:block}
   .slide .info2{position:absolute;left:16px;bottom:28px;right:92px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.8)}
   .slide .info2 b{font-size:18px}
   .slide .info2 div{font-size:13px;color:#e2e8f0;margin-top:4px}
@@ -182,7 +182,7 @@ body{padding-bottom:86px}
 .rail .follow{width:22px;height:22px;border-radius:50%;background:#fe2c55;color:#fff;font-size:18px;margin-top:-12px;display:flex;align-items:center;justify-content:center}
 .topTabs{position:absolute;top:18px;left:0;right:0;z-index:6;display:flex;justify-content:center;gap:20px;font-size:17px;color:#ddd;font-weight:800;font-size:18px;text-shadow:0 1px 6px #000}.topTabs .on{color:#fff;border-bottom:3px solid #fff;padding-bottom:5px}.topTabs button{position:absolute;right:64px;top:-4px;background:none;border:none;color:#fff;font-size:30px}
 .cmodal{z-index:400!important}.cbox{max-height:92dvh}
-.slide iframe{width:100%;height:100%;border:0;background:#000;transform:scale(1.18)}
+.slide video{width:100%;height:100%;object-fit:cover;background:#000}.slide iframe{width:100%;height:100%;border:0;background:#000;transform:scale(1.18)}
 .prog{position:absolute;left:0;right:0;bottom:74px;height:3px;background:rgba(255,255,255,.35);z-index:8}.prog i{display:block;height:100%;width:35%;background:#fff}
 </style>
 </head>
@@ -429,7 +429,7 @@ body{padding-bottom:86px}
   var SB_URL='https://vkawfyxgssjkxfyxzhzn.supabase.co';
   var SB_KEY='sb_publishable_HBBZvWzpbm-Nl_35q20u3g_FPkJUg-a';
   function sbHeaders(){return {apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};}
-  function loadUserReels(){fetch(SB_URL+'/rest/v1/user_reels?select=*&order=id.desc',{headers:sbHeaders()}).then(r=>r.json()).then(rows=>{if(Array.isArray(rows)){rows.reverse().forEach(r=>mods.unshift({name:r.title||'My Reel',cat:'Reels',url:r.url,author:r.author}));render();}}).catch(()=>{});}
+  function loadUserReels(){fetch(SB_URL+'/rest/v1/user_reels?select=*&order=id.desc',{headers:sbHeaders()}).then(r=>r.json()).then(rows=>{if(Array.isArray(rows)){rows.reverse().forEach(r=>mods.unshift({name:r.title||'My Reel',cat:'Reels',url:r.url,author:r.author,id:r.id}));render();feedBuilt=false;navHome();}}).catch(()=>{});}
   function openUpload(){document.getElementById('uModal').style.display='flex';}
   function closeUpload(){document.getElementById('uModal').style.display='none';}
   function doUpload(){
@@ -442,30 +442,30 @@ body{padding-bottom:86px}
   }
   loadUserReels(); setTimeout(navHome,300); setTimeout(navHome,1500); setTimeout(navHome,3000);
 
-  function navHome(){var l=reelList(); if(!l.length)return; var a=window.Android; window.Android=null; openPlayer(l[0].drive,l[0].name); window.Android=a;}
+  function navHome(){var l=reelList(); if(!l.length)return; var a=window.Android; window.Android=null; openPlayer(l[0].drive||l[0].url,l[0].name); window.Android=a;}
   function navFriends(){setCategory('Reels');window.scrollTo(0,0);toast('Friends reels');}
   function navProfile(){if(typeof openMenu==='function')openMenu();else openLogin();}
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
   var feedBuilt = false, feedObserver = null;
-  function reelList(){ return mods.filter(function(m){ return m.drive; }); }
+  function reelList(){ return mods.filter(function(m){ return m.drive||m.url; }); }
   function buildFeed(){
     if(feedBuilt) return;
     var html = "";
     reelList().slice(0,30).forEach(function(m,i){
       html += '<div class="slide paused" data-i="'+i+'">'
-        + '<iframe allow="autoplay; fullscreen" allowfullscreen data-src="https://drive.google.com/file/d/'+m.drive+'/preview?autoplay=1"></iframe>'
-        + '<div class="info2"><b>SohailAliMeo</b><div>'+m.name+' — AI story reel. Watch full story and follow for more reels.</div></div>'
+        + (m.url?'<video autoplay loop playsinline controls data-src="'+m.url+'"></video>':'<iframe allow="autoplay; fullscreen" allowfullscreen data-src="https://drive.google.com/file/d/'+m.drive+'/preview?autoplay=1"></iframe>')
+        + '<div class="info2"><b>'+(m.author||'SohailAliMeo')+'</b><div>'+m.name+'</div></div>'
         + '<div class="rail"><button onclick="toast(\'Following ✓\')"><img class="avatarR" src="logo.jpg"><span class="follow">+</span></button><button class="likeBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">♥</span>Like</button><button class="commentBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">💬</span>Comment</button><button onclick="toast(\'Saved to favorites ✓\')"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-6-4-6 4z"/></svg><span class="cnt">Favorite</span></button><button class="shareBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><svg viewBox="0 0 24 24"><path d="M13 5V1l9 8-9 8v-4c-6 0-9 2-11 6 0-8 4-13 11-14z"/></svg><span class="cnt">Share</span></button></div>'
         + '<a class="dl2" href="https://drive.google.com/uc?export=download&id='+m.drive+'">⬇ Download</a></div>';
     });
     document.getElementById('feedScroll').innerHTML = html;
     feedObserver = new IntersectionObserver(function(entries){
       entries.forEach(function(en){
-        var v = en.target.querySelector('iframe');
+        var v = en.target.querySelector('iframe,video');
         if(en.intersectionRatio >= 0.6){
-          if(!v.src){ v.src = v.getAttribute('data-src'); } 
+          if(!v.src){ v.src = v.getAttribute('data-src'); } if(v.play)v.play().catch(()=>{}); 
         } else {
-          if(v.src){ v.removeAttribute('src'); }
+          if(v.pause)v.pause(); if(v.src){ v.removeAttribute('src'); }
         }
       });
     }, {root: document.getElementById('feedScroll'), threshold: [0.6]});
@@ -490,7 +490,7 @@ body{padding-bottom:86px}
       var slide = sc.children[idx];
       if(slide){
         var v = slide.querySelector('iframe');
-        if(!v.src){ v.src = v.getAttribute('data-src'); } 
+        if(!v.src){ v.src = v.getAttribute('data-src'); } if(v.play)v.play().catch(()=>{}); 
       }
     });
   }
