@@ -170,6 +170,16 @@
 .authLinkRow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
 .authLink{background:none;border:0;color:#7dd3fc;font-size:14px;font-weight:600;cursor:pointer;padding:6px 2px}
 .authLink:active{opacity:.7}
+.bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:120;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+.bottomNav button{background:none;border:none;color:#ddd;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px}
+.bottomNav .bi{font-size:24px;line-height:1}
+.bottomNav .plus{background:#fff;color:#000;border-radius:10px;padding:2px 18px;font-size:28px;box-shadow:-4px 0 #25f4ee,4px 0 #fe2c55}
+body{padding-bottom:86px}
+.rail{position:absolute;right:10px;bottom:110px;display:flex;flex-direction:column;align-items:center;gap:18px;z-index:5}
+.rail button{background:none;border:none;color:#fff;font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;text-shadow:0 1px 6px #000}
+.rail .ri{font-size:36px;line-height:1}
+.rail .avatarR{width:48px;height:48px;border-radius:50%;border:2px solid #fff;object-fit:cover}
+.rail .follow{width:22px;height:22px;border-radius:50%;background:#fe2c55;color:#fff;font-size:18px;margin-top:-12px;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -342,7 +352,7 @@
     </div>
   </div>
 </div>
-<div class="cmodal center" id="uModal"><div class="cbox lbox"><div class="chead"><b>Post your reel</b><button class="cclose" onclick="closeUpload()">✕</button></div><div class="lform"><div class="lnote">Video max 50 MB. Everyone can watch your reel.</div><input id="uTitle" placeholder="Title"><input id="uFile" type="file" accept="video/*"><div class="lnote" id="uMsg"></div><button class="cpost" id="uBtn" style="width:100%" onclick="doUpload()">Post reel</button></div></div></div><div class="toast" id="toast"></div>
+<div class="cmodal center" id="uModal"><div class="cbox lbox"><div class="chead"><b>Post your reel</b><button class="cclose" onclick="closeUpload()">✕</button></div><div class="lform"><div class="lnote">Video max 50 MB. Everyone can watch your reel.</div><input id="uTitle" placeholder="Title"><input id="uFile" type="file" accept="video/*"><div class="lnote" id="uMsg"></div><button class="cpost" id="uBtn" style="width:100%" onclick="doUpload()">Post reel</button></div></div></div><nav class="bottomNav"><button onclick="navHome()"><span class="bi">⌂</span>Home</button><button onclick="navFriends()"><span class="bi">👥</span>Friends</button><button onclick="openUpload()"><span class="plus">+</span></button><button onclick="toast('Inbox coming soon')"><span class="bi">💬</span>Inbox</button><button onclick="navProfile()"><span class="bi">👤</span>Profile</button></nav><div class="toast" id="toast"></div>
 <footer><img src="logo.jpg" alt="Sohail Reels logo"><div class="brand">Sohail Reels</div><div class="tag">AI Reels · Apps · Tools · Games</div></footer>
 <script>
   /* ============================================================
@@ -1429,6 +1439,10 @@
     fetch(SB_URL+'/storage/v1/object/videos/'+path,{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':f.type||'video/mp4'}),body:f}).then(r=>{if(!r.ok)throw 0;var url=SB_URL+'/storage/v1/object/public/videos/'+path;return fetch(SB_URL+'/rest/v1/user_reels',{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':'application/json'}),body:JSON.stringify({title:title,url:url,author:(localStorage.getItem('srName')||'User')})});}).then(r=>{if(!r.ok)throw 0;msg.textContent='Posted ✓';closeUpload();toast('Reel posted ✓');loadUserReels();}).catch(()=>{msg.textContent='Upload failed. Try again.';}).then(()=>btn.disabled=false);
   }
   loadUserReels();
+
+  function navHome(){var l=reelList(); if(l.length) openPlayer(l[0].drive,l[0].name);}
+  function navFriends(){setCategory('Reels');window.scrollTo(0,0);toast('Friends reels');}
+  function navProfile(){if(typeof openMenu==='function')openMenu();else openLogin();}
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
   var feedBuilt = false, feedObserver = null;
   function reelList(){ return mods.filter(function(m){ return m.drive; }); }
@@ -1439,7 +1453,7 @@
       html += '<div class="slide paused" data-i="'+i+'">'
         + '<iframe allow="autoplay; fullscreen" allowfullscreen data-src="https://drive.google.com/file/d/'+m.drive+'/preview?autoplay=1"></iframe>'
         + '<div class="info2"><b>'+m.name+'</b><div>AI Story Reel · '+m.size+' · Scroll for next</div></div>'
-        + '<button class="share2 shareBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'">↗ Share</button>'
+        + '<div class="rail"><button onclick="toast(\'Following ✓\')"><img class="avatarR" src="logo.jpg"><span class="follow">+</span></button><button class="likeBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">♥</span>Like</button><button class="commentBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">💬</span>Comment</button><button onclick="toast(\'Saved to favorites ✓\')"><span class="ri">🔖</span>Favorite</button><button class="shareBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">↗</span>Share</button></div>'
         + '<a class="dl2" href="https://drive.google.com/uc?export=download&id='+m.drive+'">⬇ Download</a></div>';
     });
     document.getElementById('feedScroll').innerHTML = html;
