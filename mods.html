@@ -1454,7 +1454,7 @@ body{padding-bottom:86px}
     var html = "";
     reelList().slice(0,30).forEach(function(m,i){
       html += '<div class="slide paused" data-i="'+i+'">'
-        + '<video autoplay loop muted playsinline preload="metadata" data-src="https://drive.google.com/uc?export=download&id='+m.drive+'"></video>'
+        + '<video autoplay loop muted playsinline preload="auto" poster="https://drive.google.com/thumbnail?id='+m.drive+'&sz=w720" onclick="this.muted=!this.muted;this.play()" data-src="https://drive.google.com/uc?export=download&id='+m.drive+'"></video>'
         + '<div class="info2"><b>SohailAliMeo</b><div>'+m.name+' — AI story reel. Watch full story and follow for more reels.</div></div>'
         + '<div class="rail"><button onclick="toast(\'Following ✓\')"><img class="avatarR" src="logo.jpg"><span class="follow">+</span></button><button class="likeBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">♥</span>Like</button><button class="commentBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">💬</span>Comment</button><button onclick="toast(\'Saved to favorites ✓\')"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-6-4-6 4z"/></svg><span class="cnt">Favorite</span></button><button class="shareBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><svg viewBox="0 0 24 24"><path d="M13 5V1l9 8-9 8v-4c-6 0-9 2-11 6 0-8 4-13 11-14z"/></svg><span class="cnt">Share</span></button></div>'
         + '<a class="dl2" href="https://drive.google.com/uc?export=download&id='+m.drive+'">⬇ Download</a></div>';
