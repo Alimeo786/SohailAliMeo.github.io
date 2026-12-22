@@ -268,7 +268,7 @@ body{padding-bottom:86px}
     <button class="chip" data-cat="Tools">Tools</button>
     <button class="chip" data-cat="Games">Games</button>
   </div>
-  <button onclick="openUpload()" style="width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(135deg,#38bdf8,#a855f7);color:white;font-weight:900;font-size:17px;margin-bottom:14px">＋ Post your reel</button><div id="list"></div>
+  <div id="list"></div>
   <div class="empty" id="empty">Nothing found.</div>
   <button id="moreBtn" onclick="showMore()" style="display:none;width:100%;padding:15px;border:none;border-radius:14px;background:#38bdf8;color:#082f49;font-weight:800;font-size:16px;cursor:pointer;margin:6px 0 14px">Show more reels</button>
   <div class="note">
@@ -1438,7 +1438,7 @@ body{padding-bottom:86px}
     var path=Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+(f.name.split('.').pop()||'mp4');
     fetch(SB_URL+'/storage/v1/object/videos/'+path,{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':f.type||'video/mp4'}),body:f}).then(r=>{if(!r.ok)throw 0;var url=SB_URL+'/storage/v1/object/public/videos/'+path;return fetch(SB_URL+'/rest/v1/user_reels',{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':'application/json'}),body:JSON.stringify({title:title,url:url,author:(localStorage.getItem('srName')||'User')})});}).then(r=>{if(!r.ok)throw 0;msg.textContent='Posted ✓';closeUpload();toast('Reel posted ✓');loadUserReels();}).catch(()=>{msg.textContent='Upload failed. Try again.';}).then(()=>btn.disabled=false);
   }
-  loadUserReels();
+  loadUserReels(); setTimeout(navHome,900);
 
   function navHome(){var l=reelList(); if(l.length) openPlayer(l[0].drive,l[0].name);}
   function navFriends(){setCategory('Reels');window.scrollTo(0,0);toast('Friends reels');}
