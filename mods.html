@@ -1237,7 +1237,7 @@ body{padding-bottom:86px}
       else delete likeCache[num];
       paintLikeNum(num);
       saveSocialCache();
-      toast('Could not like. Try again.');
+      
     });
   }
   function toggleLike(num, btn){
@@ -1535,7 +1535,7 @@ body{padding-bottom:86px}
           }
         });
       }
-      toast('Could not like. Try again.');
+      
     }).then(function(){ delete commentLikePending[id]; });
   }
   function deleteOwnComment(id, btn){
