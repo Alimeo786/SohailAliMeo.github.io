@@ -1450,7 +1450,7 @@ body{padding-bottom:86px}
   function buildFeed(){
     if(feedBuilt) return;
     var html = "";
-    reelList().forEach(function(m,i){
+    reelList().slice(0,30).forEach(function(m,i){
       html += '<div class="slide paused" data-i="'+i+'">'
         + '<iframe allow="autoplay; fullscreen" allowfullscreen data-src="https://drive.google.com/file/d/'+m.drive+'/preview?autoplay=1"></iframe>'
         + '<div class="info2"><b>SohailAliMeo</b><div>'+m.name+' — AI story reel. Watch full story and follow for more reels.</div></div>'
