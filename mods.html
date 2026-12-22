@@ -1803,8 +1803,8 @@
     if(!password||password.length<6){loginError('Password must be 6 or more letters.');return;}
     if(!socialReady()){loginError('Login is loading, try again in a moment.');return;}
     setLoginBusy(true);
-    window.SocialBackend.checkEmail(email).then(function(methods){
-      if(methods && methods.length){ loginError('This email already has an account. Go back and login with email and password.'); return; }
+    otpFetch('/check-email',{email:email}).then(function(d){
+      if(d && d.exists){ loginError('Email already in use'); return; }
       pendingCreate={email:email,password:password};
       document.getElementById('otpEmail').value=email;
       doSendOtp();
