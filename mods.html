@@ -170,7 +170,7 @@
 .authLinkRow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
 .authLink{background:none;border:0;color:#7dd3fc;font-size:14px;font-weight:600;cursor:pointer;padding:6px 2px}
 .authLink:active{opacity:.7}
-.bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:120;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+.bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:300;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
 .bottomNav button{background:none;border:none;color:#ddd;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px}
 .bottomNav .bi{font-size:24px;line-height:1}
 .bottomNav .plus{background:#fff;color:#000;border-radius:10px;padding:2px 18px;font-size:28px;box-shadow:-4px 0 #25f4ee,4px 0 #fe2c55}
@@ -1440,7 +1440,7 @@ body{padding-bottom:86px}
   }
   loadUserReels(); setTimeout(navHome,900);
 
-  function navHome(){var l=reelList(); if(l.length) openPlayer(l[0].drive,l[0].name);}
+  function navHome(){var l=reelList(); if(!l.length)return; var a=window.Android; window.Android=null; openPlayer(l[0].drive,l[0].name); window.Android=a;}
   function navFriends(){setCategory('Reels');window.scrollTo(0,0);toast('Friends reels');}
   function navProfile(){if(typeof openMenu==='function')openMenu();else openLogin();}
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
