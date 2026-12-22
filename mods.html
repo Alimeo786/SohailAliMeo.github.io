@@ -1801,9 +1801,14 @@
     var password=document.getElementById('createPassword').value;
     if(!email||email.indexOf('@')<1){loginError('Write your email first.');return;}
     if(!password||password.length<6){loginError('Password must be 6 or more letters.');return;}
-    pendingCreate={email:email,password:password};
-    document.getElementById('otpEmail').value=email;
-    doSendOtp();
+    if(!socialReady()){loginError('Login is loading, try again in a moment.');return;}
+    setLoginBusy(true);
+    window.SocialBackend.checkEmail(email).then(function(methods){
+      if(methods && methods.length){ loginError('This email already has an account. Go back and login with email and password.'); return; }
+      pendingCreate={email:email,password:password};
+      document.getElementById('otpEmail').value=email;
+      doSendOtp();
+    }).then(function(){ setLoginBusy(false); });
   }
   function doVerifyCreate(){
     document.getElementById('otpCode').value=document.getElementById('createCode').value;
@@ -1871,7 +1876,7 @@
       document.getElementById('otpCode').value = ''; pendingCreate = null;
       authKnown = true; paintAuth(); loadProfilePhoto();
       closeLogin(); toast('Account created \u2713 Welcome');
-    }).catch(function(err){ loginError(err.message || friendlyAuthError(err)); })
+    }).catch(function(err){ loginError(err.code ? friendlyAuthError(err) : (err.message || 'Try again.')); })
       .then(function(){ setLoginBusy(false); });
   }
   function doLogout(){
@@ -2842,6 +2847,7 @@
              It must never create/link a new account. */
           await authMod.signInWithEmailAndPassword(auth, email, password);
         },
+        async checkEmail(email){ try{ return await authMod.fetchSignInMethodsForEmail(auth,email);}catch(e){return [];} },
         async resetPassword(email) { await authMod.sendPasswordResetEmail(auth, email); },
         async loginOtp(token, email) {
           /* Custom-token sign-in replaces the guest account (guest likes
