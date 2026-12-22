@@ -1438,7 +1438,7 @@ body{padding-bottom:86px}
     var path=Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+(f.name.split('.').pop()||'mp4');
     fetch(SB_URL+'/storage/v1/object/videos/'+path,{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':f.type||'video/mp4'}),body:f}).then(r=>{if(!r.ok)throw 0;var url=SB_URL+'/storage/v1/object/public/videos/'+path;return fetch(SB_URL+'/rest/v1/user_reels',{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':'application/json'}),body:JSON.stringify({title:title,url:url,author:(localStorage.getItem('srName')||'User')})});}).then(r=>{if(!r.ok)throw 0;msg.textContent='Posted ✓';closeUpload();toast('Reel posted ✓');loadUserReels();}).catch(()=>{msg.textContent='Upload failed. Try again.';}).then(()=>btn.disabled=false);
   }
-  loadUserReels(); setTimeout(navHome,900);
+  loadUserReels(); setTimeout(navHome,300); setTimeout(navHome,1500); setTimeout(navHome,3000);
 
   function navHome(){var l=reelList(); if(!l.length)return; var a=window.Android; window.Android=null; openPlayer(l[0].drive,l[0].name); window.Android=a;}
   function navFriends(){setCategory('Reels');window.scrollTo(0,0);toast('Friends reels');}
