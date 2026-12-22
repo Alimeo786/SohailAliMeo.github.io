@@ -490,7 +490,7 @@ body{padding-bottom:86px}
     }
     buildFeed();
     var list = reelList(), idx = 0;
-    list.forEach(function(m,i){ if(m.drive === id) idx = i; });
+    list.forEach(function(m,i){ if(m.drive === id || m.url === id) idx = i; });
     var feed = document.getElementById('feed');
     feed.classList.add('open');
     var sc = document.getElementById('feedScroll');
