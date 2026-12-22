@@ -522,7 +522,7 @@ body{padding-bottom:86px}
   });
 
   /* ---------- Likes, comments, share ---------- */
-  function reelNum(m){ var x = String(m.name).match(/(\d+)\s*$/); return x ? x[1] : ""; }
+  function reelNum(m){ if(m.id) return "u"+m.id; var x = String(m.name).match(/(\d+)\s*$/); return x ? x[1] : ""; }
   function escHtml(t){ return String(t).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   var toastTimer = null;
   function toast(msg){
