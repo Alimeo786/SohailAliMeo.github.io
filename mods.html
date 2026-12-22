@@ -175,11 +175,12 @@
 .bottomNav .bi{font-size:24px;line-height:1}
 .bottomNav .plus{background:#fff;color:#000;border-radius:10px;padding:2px 18px;font-size:28px;box-shadow:-4px 0 #25f4ee,4px 0 #fe2c55}
 body{padding-bottom:86px}
-.rail{position:absolute;right:10px;bottom:110px;display:flex;flex-direction:column;align-items:center;gap:18px;z-index:5}
+.rail{position:absolute;right:8px;bottom:96px;display:flex;flex-direction:column;align-items:center;gap:18px;z-index:5}
 .rail button{background:none;border:none;color:#fff;font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;text-shadow:0 1px 6px #000}
-.rail .ri{font-size:36px;line-height:1}
+.rail .ri{font-size:42px;line-height:1;color:#fff}.rail svg{width:42px;height:42px;fill:#fff;filter:drop-shadow(0 1px 4px #000)}.rail .cnt{font-size:14px;margin-top:3px}.slide .info2{bottom:112px!important;left:14px;z-index:7}.slide .info2 b{font-size:19px}.slide .info2 div{font-size:16px;color:#fff}.dl2{display:none!important}
 .rail .avatarR{width:48px;height:48px;border-radius:50%;border:2px solid #fff;object-fit:cover}
 .rail .follow{width:22px;height:22px;border-radius:50%;background:#fe2c55;color:#fff;font-size:18px;margin-top:-12px;display:flex;align-items:center;justify-content:center}
+.topTabs{position:absolute;top:18px;left:0;right:0;z-index:6;display:flex;justify-content:center;gap:26px;color:#ddd;font-weight:800;font-size:18px;text-shadow:0 1px 6px #000}.topTabs .on{color:#fff;border-bottom:3px solid #fff;padding-bottom:5px}.topTabs button{position:absolute;right:64px;top:-4px;background:none;border:none;color:#fff;font-size:30px}
 </style>
 </head>
 <body>
@@ -278,7 +279,7 @@ body{padding-bottom:86px}
   </div>
 </div>
 <div class="feed" id="feed">
-  <div class="brand2">Sohail Reels</div>
+  <div class="topTabs"><span>Following</span><span class="on">For You</span><button onclick="closeFeed();document.getElementById('search').focus()">⌕</button></div>
   <button class="close" onclick="closeFeed()" aria-label="Close">✕</button>
   <div class="feedScroll" id="feedScroll"></div>
 </div>
@@ -348,7 +349,7 @@ body{padding-bottom:86px}
       <a class="shareOpt tg" id="shareTg" href="#" target="_blank" rel="noopener" onclick="closeShareSheet()"><span class="sIcon">✈️</span>Telegram</a>
       <a class="shareOpt fb" id="shareFb" href="#" target="_blank" rel="noopener" onclick="closeShareSheet()"><span class="sIcon">f</span>Facebook</a>
       <a class="shareOpt x" id="shareX" href="#" target="_blank" rel="noopener" onclick="closeShareSheet()"><span class="sIcon">𝕏</span>X</a>
-      <button type="button" class="shareOpt cp" onclick="copyShareLink()"><span class="sIcon">🔗</span>Copy link</button>
+      <button type="button" class="shareOpt cp" onclick="copyShareLink()"><span class="sIcon">🔗</span>Copy link</button><a class="shareOpt" id="shareDl" href="#" onclick="closeShareSheet()"><span class="sIcon">⬇</span>Download</a>
     </div>
   </div>
 </div>
@@ -1452,8 +1453,8 @@ body{padding-bottom:86px}
     reelList().forEach(function(m,i){
       html += '<div class="slide paused" data-i="'+i+'">'
         + '<iframe allow="autoplay; fullscreen" allowfullscreen data-src="https://drive.google.com/file/d/'+m.drive+'/preview?autoplay=1"></iframe>'
-        + '<div class="info2"><b>'+m.name+'</b><div>AI Story Reel · '+m.size+' · Scroll for next</div></div>'
-        + '<div class="rail"><button onclick="toast(\'Following ✓\')"><img class="avatarR" src="logo.jpg"><span class="follow">+</span></button><button class="likeBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">♥</span>Like</button><button class="commentBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">💬</span>Comment</button><button onclick="toast(\'Saved to favorites ✓\')"><span class="ri">🔖</span>Favorite</button><button class="shareBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">↗</span>Share</button></div>'
+        + '<div class="info2"><b>SohailAliMeo</b><div>'+m.name+' — AI story reel. Watch full story and follow for more reels.</div></div>'
+        + '<div class="rail"><button onclick="toast(\'Following ✓\')"><img class="avatarR" src="logo.jpg"><span class="follow">+</span></button><button class="likeBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">♥</span>Like</button><button class="commentBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">💬</span>Comment</button><button onclick="toast(\'Saved to favorites ✓\')"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-6-4-6 4z"/></svg><span class="cnt">Favorite</span></button><button class="shareBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><svg viewBox="0 0 24 24"><path d="M13 5V1l9 8-9 8v-4c-6 0-9 2-11 6 0-8 4-13 11-14z"/></svg><span class="cnt">Share</span></button></div>'
         + '<a class="dl2" href="https://drive.google.com/uc?export=download&id='+m.drive+'">⬇ Download</a></div>';
     });
     document.getElementById('feedScroll').innerHTML = html;
@@ -1468,7 +1469,7 @@ body{padding-bottom:86px}
       });
     }, {root: document.getElementById('feedScroll'), threshold: [0.6]});
     document.querySelectorAll('.slide').forEach(function(sl){ feedObserver.observe(sl); });
-    feedBuilt = true;
+    feedBuilt = true; refreshLikeButtons(); refreshCommentCounts();
   }
   function openPlayer(id,name){
     var list0 = reelList(), idx0 = 0;
@@ -2033,7 +2034,7 @@ body{padding-bottom:86px}
       openShareSheet(title, text, url);
     }
   }
-  function openShareSheet(title, text, url){
+  function openShareSheet(title, text, url, dl){
     pendingShare = {title: title, text: text, url: url};
     document.getElementById('shareSub').textContent = text;
     document.getElementById('shareWa').href =
@@ -2046,7 +2047,7 @@ body{padding-bottom:86px}
     document.getElementById('shareX').href =
       'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) +
       '&url=' + encodeURIComponent(url);
-    document.getElementById('sModal').classList.add('open');
+    document.getElementById('shareDl').href=dl||url; document.getElementById('sModal').classList.add('open');
     document.body.style.overflow = 'hidden';
   }
   function closeShareSheet(){
@@ -2073,8 +2074,10 @@ body{padding-bottom:86px}
     if(e.target === this) closeShareSheet();
   });
   function shareReel(num, name){
-    doShare(name, name + ' — watch on Sohail Reels',
-      'https://sohailalimeo.dpdns.org/mods.html#reel-' + num);
+    var m=mods.filter(function(x){return x.drive && reelNum(x)===String(num);})[0];
+    var dl=m?'https://drive.google.com/uc?export=download&id='+m.drive:'';
+    openShareSheet(name, name + ' — watch on Sohail Reels',
+      'https://sohailalimeo.dpdns.org/mods.html#reel-' + num, dl);
   }
 
   var likeCache = {}; /* num -> {count:number|null, liked:bool} (what user sees) */
@@ -2135,14 +2138,16 @@ body{padding-bottom:86px}
   }
   function paintLike(btn){
     var st = likeCache[btn.getAttribute('data-num')];
+    var cnt = (st && st.count !== null && st.count !== undefined) ? st.count : 0;
+    if(btn.closest && btn.closest('.rail')){
+      btn.classList.toggle('liked', !!(st && st.liked));
+      btn.innerHTML = '<svg viewBox="0 0 24 24" style="fill:'+((st&&st.liked)?'#fe2c55':'#fff')+'"><path d="M12 21s-8-5.5-10-10C.5 7 3 3 7 3c2.5 0 4 1.5 5 3 1-1.5 2.5-3 5-3 4 0 6.5 4 5 8-2 4.5-10 10-10 10z"/></svg><span class="cnt">'+cnt+'</span>';
+      return;
+    }
     if(st){
       btn.classList.toggle('liked', !!st.liked);
-      btn.textContent = (st.count !== null && st.count !== undefined)
-        ? '♥ ' + st.count : '♥ Like';
-    } else {
-      btn.textContent = '♥ Like';
-      btn.classList.remove('liked');
-    }
+      btn.textContent = '♥ ' + cnt;
+    } else { btn.textContent = '♥ Like'; btn.classList.remove('liked'); }
   }
   function paintLikeNum(num){
     document.querySelectorAll('.likeBtn[data-num="'+num+'"]').forEach(paintLike);
@@ -2251,6 +2256,7 @@ body{padding-bottom:86px}
   loadSocialCache(); /* before first render(): counts paint instantly */
   function paintCommentCount(btn){
     var c = commentCountCache[btn.getAttribute('data-num')];
+    if(btn.closest && btn.closest('.rail')){ btn.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 3C6 3 2 7 2 12c0 3 1.6 5.4 4 6.8V22l3.5-2.2c.8.2 1.6.2 2.5.2 6 0 10-4 10-8S18 3 12 3z"/></svg><span class="cnt">'+((c===undefined||c===null)?0:c)+'</span>'; return; }
     btn.textContent = (c === undefined || c === null) ? '💬 Comments' : '💬 Comments ' + c;
   }
   function paintAllCommentCounts(){
