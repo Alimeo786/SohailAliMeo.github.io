@@ -439,7 +439,7 @@ body{padding-bottom:86px}
   var SB_KEY='sb_publishable_HBBZvWzpbm-Nl_35q20u3g_FPkJUg-a';
   function sbHeaders(){return {apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};}
   function loadUserReels(){try{var c=JSON.parse(localStorage.getItem('srReels')||'[]');if(c.length&&!mods.some(m=>m.url)){c.forEach(r=>mods.unshift(r));feedBuilt=false;navHome();}}catch(e){} fetch(SB_URL+'/rest/v1/user_reels?select=*&order=id.desc',{headers:sbHeaders()}).then(r=>r.json()).then(rows=>{if(Array.isArray(rows)){var list=rows.map(r=>({name:r.title||'My Reel',cat:'Reels',url:r.url,author:r.author,id:r.id}));var oldList=localStorage.getItem('srReels')||'[]';localStorage.setItem('srReels',JSON.stringify(list));if(oldList!==JSON.stringify(list)){mods=mods.filter(m=>!m.url);list.slice().reverse().forEach(r=>mods.unshift(r));render();feedBuilt=false;navHome();}}}).catch(()=>{});}
-  function openUpload(){document.getElementById('uModal').style.display='flex';}
+  function openUpload(){var u=window.SocialBackend&&window.SocialBackend.currentUser;if(!u||u.isAnonymous){toast('Login first to post');openLogin();return;}document.getElementById('uModal').style.display='flex';}
   function closeUpload(){document.getElementById('uModal').style.display='none';}
   function doUpload(){
     var f=document.getElementById('uFile').files[0];var title=document.getElementById('uTitle').value.trim()||'My Reel';var msg=document.getElementById('uMsg');var btn=document.getElementById('uBtn');
