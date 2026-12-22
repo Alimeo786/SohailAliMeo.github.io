@@ -438,7 +438,7 @@ body{padding-bottom:86px}
   var SB_URL='https://vkawfyxgssjkxfyxzhzn.supabase.co';
   var SB_KEY='sb_publishable_HBBZvWzpbm-Nl_35q20u3g_FPkJUg-a';
   function sbHeaders(){return {apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};}
-  function loadUserReels(){try{var c=JSON.parse(localStorage.getItem('srReels')||'[]');if(c.length&&!mods.some(m=>m.url)){c.forEach(r=>mods.unshift(r));feedBuilt=false;navHome();}}catch(e){} fetch(SB_URL+'/rest/v1/user_reels?select=*&order=id.desc',{headers:sbHeaders()}).then(r=>r.json()).then(rows=>{if(Array.isArray(rows)){var list=rows.map(r=>({name:r.title||'My Reel',cat:'Reels',url:r.url,author:r.author,id:r.id}));localStorage.setItem('srReels',JSON.stringify(list));mods=mods.filter(m=>!m.url);list.slice().reverse().forEach(r=>mods.unshift(r));render();feedBuilt=false;navHome();}}).catch(()=>{});}
+  function loadUserReels(){try{var c=JSON.parse(localStorage.getItem('srReels')||'[]');if(c.length&&!mods.some(m=>m.url)){c.forEach(r=>mods.unshift(r));feedBuilt=false;navHome();}}catch(e){} fetch(SB_URL+'/rest/v1/user_reels?select=*&order=id.desc',{headers:sbHeaders()}).then(r=>r.json()).then(rows=>{if(Array.isArray(rows)){var list=rows.map(r=>({name:r.title||'My Reel',cat:'Reels',url:r.url,author:r.author,id:r.id}));var oldList=localStorage.getItem('srReels')||'[]';localStorage.setItem('srReels',JSON.stringify(list));if(oldList!==JSON.stringify(list)){mods=mods.filter(m=>!m.url);list.slice().reverse().forEach(r=>mods.unshift(r));render();feedBuilt=false;navHome();}}}).catch(()=>{});}
   function openUpload(){document.getElementById('uModal').style.display='flex';}
   function closeUpload(){document.getElementById('uModal').style.display='none';}
   function doUpload(){
@@ -449,7 +449,7 @@ body{padding-bottom:86px}
     var path=Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+(f.name.split('.').pop()||'mp4');
     fetch(SB_URL+'/storage/v1/object/videos/'+path,{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':f.type||'video/mp4'}),body:f}).then(r=>{if(!r.ok)throw 0;var url=SB_URL+'/storage/v1/object/public/videos/'+path;return fetch(SB_URL+'/rest/v1/user_reels',{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':'application/json'}),body:JSON.stringify({title:title,url:url,author:(localStorage.getItem('srName')||'User')})});}).then(r=>{if(!r.ok)throw 0;msg.textContent='Posted ✓';closeUpload();toast('Reel posted ✓');loadUserReels();}).catch(()=>{msg.textContent='Upload failed. Try again.';}).then(()=>btn.disabled=false);
   }
-  loadUserReels(); setTimeout(navHome,300); setTimeout(navHome,1500); setTimeout(navHome,3000);
+  loadUserReels();
 
   function navHome(){var l=reelList(); if(!l.length)return; var a=window.Android; window.Android=null; openPlayer(l[0].drive||l[0].url,l[0].name); window.Android=a;}
   function navFriends(){setCategory('Reels');window.scrollTo(0,0);toast('Friends reels');}
@@ -462,7 +462,7 @@ body{padding-bottom:86px}
     var html = "";
     reelList().slice(0,30).forEach(function(m,i){
       html += '<div class="slide paused" data-i="'+i+'">'
-        + (m.url?'<video autoplay muted loop playsinline preload="auto" onclick="this.paused?this.play():this.pause()" data-src="'+m.url+'"></video>':'<iframe allow="autoplay; fullscreen" allowfullscreen data-src="https://drive.google.com/file/d/'+m.drive+'/preview?autoplay=1"></iframe>')
+        + (m.url?'<video autoplay muted loop playsinline preload="auto" onclick="if(this.muted){this.muted=false;this.play();}else if(this.paused){this.play();}else{this.pause();}" data-src="'+m.url+'"></video>':'<iframe allow="autoplay; fullscreen" allowfullscreen data-src="https://drive.google.com/file/d/'+m.drive+'/preview?autoplay=1"></iframe>')
         + '<div class="info2"><b>'+(m.author||'SohailAliMeo')+'</b><div>'+m.name+'</div></div>'
         + '<div class="rail"><button onclick="this.style.opacity=.6;toast(\'Following ✓\')"><img class="avatarR" src="logo.jpg"><span class="follow">+</span></button><button class="likeBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">♥</span>Like</button><button class="commentBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><span class="ri">💬</span>Comment</button><button onclick="toast(\'Saved to favorites ✓\')"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-6-4-6 4z"/></svg><span class="cnt">Favorite</span></button><button class="shareBtn" data-num="'+reelNum(m)+'" data-name="'+m.name+'"><svg viewBox="0 0 24 24"><path d="M13 5V1l9 8-9 8v-4c-6 0-9 2-11 6 0-8 4-13 11-14z"/></svg><span class="cnt">Share</span></button></div>'
         + '<input class="seek" type="range" min="0" max="100" value="0" oninput="var v=this.parentNode.querySelector(\'video\');if(v&&v.duration)v.currentTime=v.duration*this.value/100"><a class="dl2" href="https://drive.google.com/uc?export=download&id='+m.drive+'">⬇ Download</a></div>';
@@ -498,8 +498,8 @@ body{padding-bottom:86px}
       sc.scrollTop = idx * sc.clientHeight;
       var slide = sc.children[idx];
       if(slide){
-        var v = slide.querySelector('iframe');
-        if(!v.src){ v.src = v.getAttribute('data-src'); } if(v.play){v.play().catch(()=>{});v.ontimeupdate=function(){var r=en.target.querySelector('.seek');if(r&&v.duration)r.value=v.currentTime/v.duration*100;};} 
+        var v = slide.querySelector('video,iframe');
+        if(v){ if(!v.src){ v.src = v.getAttribute('data-src'); } if(v.play){v.play().catch(()=>{});v.ontimeupdate=function(){var r=slide.querySelector('.seek');if(r&&v.duration)r.value=v.currentTime/v.duration*100;};} }
       }
     });
   }
