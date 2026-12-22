@@ -258,7 +258,7 @@
     <button class="chip" data-cat="Tools">Tools</button>
     <button class="chip" data-cat="Games">Games</button>
   </div>
-  <div id="list"></div>
+  <button onclick="openUpload()" style="width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(135deg,#38bdf8,#a855f7);color:white;font-weight:900;font-size:17px;margin-bottom:14px">＋ Post your reel</button><div id="list"></div>
   <div class="empty" id="empty">Nothing found.</div>
   <button id="moreBtn" onclick="showMore()" style="display:none;width:100%;padding:15px;border:none;border-radius:14px;background:#38bdf8;color:#082f49;font-weight:800;font-size:16px;cursor:pointer;margin:6px 0 14px">Show more reels</button>
   <div class="note">
@@ -342,7 +342,7 @@
     </div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="cmodal center" id="uModal"><div class="cbox lbox"><div class="chead"><b>Post your reel</b><button class="cclose" onclick="closeUpload()">✕</button></div><div class="lform"><div class="lnote">Video max 50 MB. Everyone can watch your reel.</div><input id="uTitle" placeholder="Title"><input id="uFile" type="file" accept="video/*"><div class="lnote" id="uMsg"></div><button class="cpost" id="uBtn" style="width:100%" onclick="doUpload()">Post reel</button></div></div></div><div class="toast" id="toast"></div>
 <footer><img src="logo.jpg" alt="Sohail Reels logo"><div class="brand">Sohail Reels</div><div class="tag">AI Reels · Apps · Tools · Games</div></footer>
 <script>
   /* ============================================================
@@ -1382,7 +1382,9 @@
       if(q && m.name.toLowerCase().indexOf(q) === -1) return;
       shown++;
       if(shown > renderLimit) return;
-      if(m.drive){
+      if(m.url){
+        html += '<div class="card"><video class="thumb" preload="metadata" src="'+m.url+'#t=0.5"></video><div class="info"><h3>'+m.name+'</h3><div class="meta">Posted by '+ (m.author||'User') +'</div><span class="tag">Reels</span></div><div class="actions"><a class="watch" style="text-decoration:none" href="'+m.url+'" target="_blank">▶ Watch</a></div></div>';
+      } else if(m.drive){
         var rn = reelNum(m);
         html += '<div class="card" id="reel-'+rn+'"><img class="thumb" loading="lazy" src="https://drive.google.com/thumbnail?id='+m.drive+'&sz=w300" alt="">'
           + '<div class="info"><h3>'+m.name+'</h3>'
@@ -1411,6 +1413,22 @@
     refreshLikeButtons();
     refreshCommentCounts();
   }
+
+  var SB_URL='https://vkawfyxgssjkxfyxzhzn.supabase.co';
+  var SB_KEY='sb_publishable_HBBZvWzpbm-Nl_35q20u3g_FPkJUg-a';
+  function sbHeaders(){return {apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};}
+  function loadUserReels(){fetch(SB_URL+'/rest/v1/user_reels?select=*&order=id.desc',{headers:sbHeaders()}).then(r=>r.json()).then(rows=>{if(Array.isArray(rows)){rows.reverse().forEach(r=>mods.unshift({name:r.title||'My Reel',cat:'Reels',url:r.url,author:r.author}));render();}}).catch(()=>{});}
+  function openUpload(){document.getElementById('uModal').style.display='flex';}
+  function closeUpload(){document.getElementById('uModal').style.display='none';}
+  function doUpload(){
+    var f=document.getElementById('uFile').files[0];var title=document.getElementById('uTitle').value.trim()||'My Reel';var msg=document.getElementById('uMsg');var btn=document.getElementById('uBtn');
+    if(!f){msg.textContent='Choose video first.';return;}
+    if(f.size>50*1024*1024){msg.textContent='Video is bigger than 50 MB.';return;}
+    btn.disabled=true;msg.textContent='Uploading... wait';
+    var path=Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+(f.name.split('.').pop()||'mp4');
+    fetch(SB_URL+'/storage/v1/object/videos/'+path,{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':f.type||'video/mp4'}),body:f}).then(r=>{if(!r.ok)throw 0;var url=SB_URL+'/storage/v1/object/public/videos/'+path;return fetch(SB_URL+'/rest/v1/user_reels',{method:'POST',headers:Object.assign(sbHeaders(),{'Content-Type':'application/json'}),body:JSON.stringify({title:title,url:url,author:(localStorage.getItem('srName')||'User')})});}).then(r=>{if(!r.ok)throw 0;msg.textContent='Posted ✓';closeUpload();toast('Reel posted ✓');loadUserReels();}).catch(()=>{msg.textContent='Upload failed. Try again.';}).then(()=>btn.disabled=false);
+  }
+  loadUserReels();
   function sampleMsg(){ alert('Sample card — real download link not added yet.'); return false; }
   var feedBuilt = false, feedObserver = null;
   function reelList(){ return mods.filter(function(m){ return m.drive; }); }
